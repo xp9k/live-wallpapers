@@ -1,0 +1,18 @@
+{
+  "mode": {
+    "label": "Версия сцены", "default": "3d",
+    "options": {"3d": "3D (трёхмерный риф)", "2.5d": "2.5D (лёгкая, меньше нагрузка)"}
+  },
+  "timeMode": {
+    "label": "Время суток", "default": "auto",
+    "options": {"auto": "По часам компьютера", "manual": "Вручную"}
+  },
+  "hour": {"label": "Вручную: часы", "default": 9, "min": 0, "max": 23},
+  "minute": {"label": "Вручную: минуты", "default": 30, "min": 0, "max": 59},
+  "parallax": {"label": "Реакция на курсор", "default": true},
+  "quality": {
+    "label": "Качество", "default": "auto",
+    "options": {"auto": "Авто", "low": "Low", "medium": "Medium", "high": "High", "ultra": "Ultra"}
+  },
+  "fps": {"label": "Частота кадров", "default": 30, "min": 15, "max": 60}
+}

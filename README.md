@@ -1,0 +1,97 @@
+# Live Wallpapers
+
+Живые обои на WebGL 2 для Windows (Lively Wallpaper), MOS 12 (KDE Plasma 5) и MOS 13 (KDE Plasma 6). Свет в каждой сцене следует часам компьютера, у каждой есть трёхмерная версия и лёгкая 2.5D. Интернет для работы не нужен.
+
+На анимациях полные сутки, от полудня до полудня, за 12 секунд.
+
+### Cave - Live Wallpaper
+
+Жилая пещера: луч солнца, а ночью луны из провала в своде, папоротники, светлячки. [scenes/cave](scenes/cave)
+
+![Cave: сутки за 12 секунд](scenes/cave/docs/preview.gif)
+
+### Ocean Paradise - Live Wallpaper
+
+Тропический коралловый риф: рыбы, кораллы в течении, волны и солнечные лучи. [scenes/ocean](scenes/ocean)
+
+![Ocean Paradise: сутки за 12 секунд](scenes/ocean/docs/preview.gif)
+
+### TLOU - Live Wallpaper
+
+Тихая заброшенная комната: шторы и лианы на ветру, пыль в лучах, светлячки за окном. [scenes/tlou](scenes/tlou)
+
+![TLOU: сутки за 12 секунд](scenes/tlou/docs/preview.gif)
+
+## Готовые файлы
+
+Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`:
+
+| Система | Файл | Инструкция |
+|---|---|---|
+| Windows | `cave-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
+| MOS 12 | `live-wallpapers-<версия>-1.mos12.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
+| MOS 13 | `live-wallpapers-<версия>-1.mos13.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
+
+У каждой сцены свой ZIP: Lively читает из архива один `LivelyInfo.json` и добавляет в библиотеку одни обои. Все три архива можно перетащить в окно Lively сразу. ZIP с Ocean Paradise подходит и для Wallpaper Engine.
+
+Общий RPM заменяет прежние отдельные пакеты `cave-wallpaper`, `ocean-paradise-wallpaper` и `tlou-wallpaper`. Идентификаторы обоев и сохранённые настройки остаются прежними. Отдельный пакет одной сцены рядом с общим не устанавливается.
+
+## Сборка
+
+Нужен Node.js 22.13 или новее. RPM собираются в контейнерах podman внутри WSL (дистрибутив `dno-build`).
+
+```powershell
+npm ci
+npm run setup:browser
+powershell -ExecutionPolicy Bypass -File build/build.ps1
+```
+
+| Команда | Результат |
+|---|---|
+| `build/build.ps1` | три ZIP и общий RPM для MOS 12 и MOS 13 |
+| `build/build.ps1 -Scene cave` | только эта сцена: её ZIP и отдельный RPM |
+| `build/build.ps1 -Scene cave,tlou` | то же для нескольких сцен, у каждой свой RPM |
+| `build/build.ps1 -Target windows` | только ZIP, без WSL |
+| `build/build.ps1 -Target mos13` | ZIP и RPM для одной системы |
+
+Параметры сочетаются. Ещё есть `-Distro` (дистрибутив WSL) и `-Image` (образ для сборки RPM, при первом запуске создаётся сам).
+
+Скрипт собирает страницы и ZIP, проверяет их в Chromium, затем собирает RPM, проверяет установку, повторную установку и удаление и показывает каждую сцену в настоящем сеансе Plasma на виртуальном экране. В `dist` заменяются только файлы, которые собираются заново. Шаги по отдельности, везде можно назвать сцены:
+
+```sh
+npm run page -- cave        # только страница, затем открыть scenes/cave/src/index.html
+npm run build -- cave       # ZIP и исходники RPM
+npm test -- cave            # состав пакетов и страница в Chromium
+npm run still -- cave       # still.jpg и docs/screenshot.jpg после изменения сцены
+npm run preview -- cave     # docs/preview.gif: сутки за 12 секунд (нужен gifski)
+sh build/rpm.sh mos12 live-wallpapers                      # RPM, от root в контейнере
+sh build/desktop.sh mos12 live-wallpapers cave ocean tlou  # снимки в Plasma, .cache/desktop
+```
+
+## Устройство
+
+```text
+build/            общая сборка и проверка
+packaging/        общий шаблон spec для RPM
+plasma/           общая оболочка для Plasma: показ страницы, автопауза
+libs/three/       three.js r180 со своей лицензией MIT
+docs/mos.md       установка в MOS
+scenes/<сцена>/
+  scene.cjs       описание сцены для сборки: имя пакета, файлы, меню, тексты
+  src/            страница обоев: modules, shaders, assets
+  plasma/         метаданные и окно настроек
+  docs/           инструкции и изображения
+  build/          проверки сцены и подготовка текстур, моделей и слоёв 2.5D
+```
+
+Версия у всех пакетов общая и задаётся в `package.json`. Новая сцена: папка в `scenes` с тем же составом, её имя в списке `names` в `build/scenes.cjs` и проверка снимков в `build/desktop.sh`.
+
+Сценарии подготовки (`scenes/<сцена>/build`) запускаются из папки сцены, например `python build/textures/wood.py` в `scenes/cave`. Нужен Python с numpy и opencv-python, промежуточные данные попадают в `.cache` этой папки.
+
+## Лицензии
+
+Ocean Paradise: MIT, [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Cave и TLOU своей лицензии нет. Three.js: MIT, [libs/three/LICENSE](libs/three/LICENSE).
+
+TLOU - Live Wallpaper: фанатская работа по мотивам The Last of Us, не связана с Naughty Dog и Sony Interactive Entertainment.
+
+Автор: [xp9k](https://github.com/xp9k).

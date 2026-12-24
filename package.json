@@ -1,0 +1,27 @@
+{
+  "name": "live-wallpapers",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cave, Ocean Paradise and TLOU: living wallpapers for Windows (Lively), MOS 12 / Plasma 5 and MOS 13 / Plasma 6",
+  "author": "xp9k (https://github.com/xp9k)",
+  "homepage": "https://github.com/xp9k/live-wallpapers",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xp9k/live-wallpapers.git"
+  },
+  "scripts": {
+    "page": "node build/page.cjs",
+    "build": "node build/build.cjs",
+    "test": "node build/verify.cjs",
+    "still": "node build/still.cjs",
+    "preview": "node build/preview.cjs",
+    "setup:browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "fflate": "0.8.3",
+    "playwright": "1.65.0",
+    "pngjs": "7.0.0"
+  }
+}

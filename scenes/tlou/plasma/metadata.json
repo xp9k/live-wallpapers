@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.tlou.stillalive",
+    "Name": "TLOU - Live Wallpaper",
+    "Description": "Living wallpaper: sunlight through an old window, lace curtains and vines in the wind, drifting dust, moonlight and fireflies by the computer clock. Rendered with WebGL 2 in Qt WebEngine.",
+    "Description[ru]": "Живые обои: солнечный свет из старого окна, кружевные шторы и лианы на ветру, пыль в воздухе, лунный свет и светлячки по часам компьютера. Отрисовка WebGL 2 в Qt WebEngine.",
+    "Authors": [
+      {
+        "Name": "xp9k",
+        "Website": "https://github.com/xp9k"
+      }
+    ],
+    "Website": "https://github.com/xp9k/live-wallpapers",
+    "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

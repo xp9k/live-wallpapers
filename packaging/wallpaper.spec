@@ -1,0 +1,75 @@
+# One spec for every package and both systems. build/build.cjs fills in the fields between @ signs, build/rpm.sh
+# passes --define "plasma 5" (MOS 12) or "plasma 6" (MOS 13).
+%{!?plasma:%global plasma 6}
+%global wallpapers %{_datadir}/plasma/wallpapers
+
+Name:           @NAME@
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        @TITLE@: animated wallpaper for KDE Plasma %{plasma}
+Summary(ru):    @TITLE@: живые обои для KDE Plasma %{plasma}
+Group:          Graphical desktop/KDE
+# three.js inside the wallpapers is MIT. Scenes without a license of their own are "Unknown".
+License:        @LICENSE@
+URL:            https://github.com/xp9k/live-wallpapers
+Source0:        %{name}-%{version}.tar.gz
+BuildArch:      noarch
+@RELATIONS@
+%if %{plasma} == 5
+Requires:       plasma5-workspace >= 5.27
+Requires:       qt5-qtdeclarative >= 5.15
+Requires:       lib64qt5-qtquick-qml >= 5.15
+Requires:       lib64qt5-qtquickcontrols2-qml >= 5.15
+Requires:       lib64qt5webengine5 >= 5.15
+# Without any text font Qt WebEngine 5 aborts and takes plasmashell with it.
+Requires:       fonts-ttf-dejavu
+Requires:       lib64plasma-workspace-qml >= 5.27
+%else
+Requires:       plasma6-workspace >= 6.0
+Requires:       qt6-qtdeclarative >= 6.4
+Requires:       lib64Qt6WebEngineQuick >= 6.4
+Requires:       lib64plasma6-workspace-qml >= 6.0
+%endif
+AutoReqProv:    no
+
+%description
+@ABOUT_EN@
+
+Rendered inside Plasma by Qt WebEngine with WebGL 2, offline. The light follows
+the computer clock. A light 2.5D version and other settings are available in the
+desktop wallpaper settings. The animation pauses while a maximized or fullscreen
+window covers the screen.
+
+%description -l ru
+@ABOUT_RU@
+
+Отрисовка внутри Plasma средствами Qt WebEngine и WebGL 2, без интернета. Свет
+следует часам компьютера. Лёгкая версия 2.5D и другие настройки доступны в
+параметрах обоев рабочего стола. Анимация останавливается, пока экран закрыт
+развёрнутым или полноэкранным окном.
+
+%prep
+%setup -q
+
+%install
+install -d %{buildroot}%{wallpapers}
+cp -a wallpapers/. %{buildroot}%{wallpapers}/
+find %{buildroot}%{wallpapers} -type d -exec chmod 0755 {} +
+find %{buildroot}%{wallpapers} -type f -exec chmod 0644 {} +
+
+%check
+for wallpaper in %{buildroot}%{wallpapers}/*; do
+    test -s "$wallpaper/metadata.json"
+    test -s "$wallpaper/contents/web/main.js"
+    test -s "$wallpaper/contents/web/picture.js"
+done
+
+%files
+%license licenses/*
+%doc doc/*
+%{wallpapers}/*
+
+%changelog
+* Thu Dec 24 2026 xp9k (https://github.com/xp9k) - 2.0.0-1
+- Cave, Ocean Paradise and TLOU are built from one project: one common package with all
+  scenes, or a separate package for each. Saved settings are kept.

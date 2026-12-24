@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.xp9k.cave",
+    "Name": "Cave - Live Wallpaper",
+    "Description": "Living wallpaper: a furnished cave. Sun and moon shine through a hole in the vault and move by the computer clock, ferns sway, fireflies come at night. Rendered with WebGL 2 in Qt WebEngine.",
+    "Description[ru]": "Живые обои: жилая пещера. Солнце и луна светят через провал в своде и движутся по часам компьютера, колышутся папоротники, ночью летают светлячки. Отрисовка WebGL 2 в Qt WebEngine.",
+    "Authors": [
+      {
+        "Name": "xp9k",
+        "Website": "https://github.com/xp9k"
+      }
+    ],
+    "Website": "https://github.com/xp9k/live-wallpapers",
+    "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

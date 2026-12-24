@@ -1,0 +1,14 @@
+{
+  "AppVersion": "2.0.6.1",
+  "Title": "Cave - Live Wallpaper",
+  "Thumbnail": "thumbnail.jpg",
+  "Preview": "preview.gif",
+  "Desc": "Живые обои: жилая пещера. Солнце и луна светят через провал в своде и движутся по часам компьютера, ночью летают светлячки.",
+  "Author": "xp9k",
+  "License": null,
+  "Contact": "https://github.com/xp9k/live-wallpapers",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": null,
+  "IsAbsolutePath": false
+}

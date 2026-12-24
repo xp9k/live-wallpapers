@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.xp9k.oceanparadise",
+    "Name": "Ocean Paradise - Live Wallpaper",
+    "Description": "Living wallpaper: a tropical coral reef. Fish, swaying corals, waves and sun rays, daylight and moonlight by the computer clock. Rendered with WebGL 2 in Qt WebEngine.",
+    "Description[ru]": "Живые обои: тропический коралловый риф. Рыбы, кораллы в течении, волны и солнечные лучи, дневной и лунный свет по часам компьютера. Отрисовка WebGL 2 в Qt WebEngine.",
+    "Authors": [
+      {
+        "Name": "xp9k",
+        "Website": "https://github.com/xp9k"
+      }
+    ],
+    "Website": "https://github.com/xp9k/live-wallpapers",
+    "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

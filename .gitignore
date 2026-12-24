@@ -1,0 +1,11 @@
+.cache/
+node_modules/
+dist/
+# Reference material that no script reads.
+scenes/ocean/source/
+scenes/cave/cave.png
+# Bundled by build/page.cjs.
+scenes/*/src/main.js
+scenes/*/src/room.js
+scenes/*/src/scene.js
+scenes/*/src/picture.js

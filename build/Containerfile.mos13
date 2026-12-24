@@ -1,0 +1,6 @@
+# Build and test machine for the MOS 13 package: rpmbuild plus the real Plasma 6 and Qt WebEngine.
+FROM docker.io/rosalab/rosa13:latest
+RUN dnf install -y --setopt=install_weak_deps=False rpm-build plasma6-workspace plasma6-desktop \
+    plasma6-kwin-x11 qt6-qtdeclarative lib64Qt6WebEngineQuick lib64plasma6-workspace-qml x11-server-xvfb \
+    lib64dri-drivers-swrast lib64dri-drivers-dril xdotool imagemagick dbus-x11 xprop wmctrl \
+    fonts-ttf-dejavu libx11-common && dnf clean all

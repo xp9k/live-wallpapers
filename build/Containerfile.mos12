@@ -1,0 +1,6 @@
+# Build and test machine for the MOS 12 package: rpmbuild plus the real Plasma 5.27 and Qt WebEngine.
+FROM docker.io/rosalab/rosa2021.1:latest
+RUN dnf install -y --setopt=install_weak_deps=False rpm-build plasma5-workspace plasma5-desktop \
+    plasma5-kwin qt5-qtdeclarative lib64qt5webengine5 lib64plasma-workspace-qml x11-server-xvfb \
+    lib64dri-drivers-swrast lib64dri-drivers-dril xdotool imagemagick dbus-x11 xprop wmctrl \
+    fonts-ttf-dejavu libx11-common && dnf clean all

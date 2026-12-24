@@ -1,0 +1,235 @@
+import {settings,assign,fromQuery,hourOfDay,choices} from './settings.js'
+
+let canvas=document.getElementById('scene')
+const still=document.getElementById('still'),page=document.documentElement
+const query=new URLSearchParams(location.search)
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let room=null,mode=null,attempt=0,moment=query.has('time')&&Number.isFinite(Number(query.get('time')))?Math.max(0,Number(query.get('time'))):19
+let userPaused=query.get('paused')==='1',hostPaused=false
+let handle=0,previous=0,due=0,frames=0
+let probe=0,samples=[],mark=null,slow=false,scaled=0,risen=false,patience=30000
+fromQuery(query)
+// Lively sends its settings after the start: the page remembers which version it asked for last.
+const memory={
+  get mode(){try{return localStorage.getItem('mode')}catch{return null}},
+  set mode(value){try{localStorage.setItem('mode',value)}catch{}}
+}
+if(!query.has('mode'))assign({mode:memory.mode})
+
+const rate=()=>settings.quality==='eco'?Math.min(30,settings.fps):settings.fps
+const running=()=>!!room&&!userPaused&&!hostPaused&&!document.hidden&&!reduced.matches
+
+// The still picture was taken at noon: it gets the brightness of the hour.
+function dim(){
+  const hour=hourOfDay(),part=Math.max(0,Math.min(1,(hour-4.5)/3.2,(20.6-hour)/3.2)),day=part*part*(3-2*part)
+  still.style.setProperty('--light',.25+.75*day)
+  still.style.setProperty('--colour',.4+.6*day)
+}
+// Shows how much of the room is ready, 0..1, and lets the page breathe.
+const loader=document.getElementById('loader')
+function progress(done){
+  loader.style.setProperty('--done',done)
+  return new Promise(next=>setTimeout(next))
+}
+// The three-dimensional cave and the 2.5D picture are files of their own: only the chosen one is loaded.
+const versions={'3d':'room.js','2.5d':'picture.js'},loaded={}
+function load(name){
+  return loaded[name]??=new Promise((done,failed)=>{
+    const script=document.createElement('script')
+    script.src=versions[name]
+    script.onload=()=>done(globalThis.caveVersions[name])
+    script.onerror=()=>{delete loaded[name];script.remove();failed(new Error(versions[name]+' is missing'))}
+    document.head.append(script)
+  })
+}
+// The scene is built out of sight behind a blur of the still picture. Where WebGL 2 is missing
+// or something fails, the picture stays and becomes sharp.
+async function start(){
+  const own=++attempt
+  mode=settings.mode
+  dim()
+  page.classList.add('loading')
+  try{
+    const build=await load(mode)
+    if(own!==attempt)return
+    const works=build(canvas,settings,{hour:hourOfDay,moment,progress:done=>own===attempt&&progress(done)})
+    let piece
+    while(!(piece=await works.next()).done){
+      // The context can be lost, or the page closed, while the scene is being built.
+      if(own!==attempt){await works.return();return}
+    }
+    const scene=piece.value
+    if(own!==attempt){scene?.dispose();return}
+    if(!scene)return page.classList.remove('loading')
+    // The window may have changed meanwhile.
+    scene.scale=1
+    scene.resize(innerWidth,innerHeight)
+    scene.draw(hourOfDay())
+    room=scene
+    page.classList.replace('loading','ready')
+    schedule()
+  }catch(error){if(own===attempt)fail(error)}
+}
+function close(){
+  attempt++
+  dim()
+  cancelAnimationFrame(handle)
+  page.classList.remove('ready','loading')
+  room?.dispose()
+  room=null
+}
+// Everything on the video card is given back at once, also from a half-built room.
+function release(){
+  close()
+  canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+}
+// The other version starts at the same moment on a canvas of its own.
+function change(){
+  moment=room?.time??moment
+  release()
+  const next=canvas.cloneNode(false)
+  canvas.replaceWith(next)
+  canvas=next
+  watch()
+  start()
+}
+function fail(error){
+  console.error('Wallpaper:',error)
+  release()
+}
+function guard(work){
+  if(room)try{work()}catch(error){fail(error)}
+}
+function paint(){
+  room.draw(hourOfDay())
+  frames++
+}
+function fit(){
+  room.resize(innerWidth,innerHeight)
+  paint()
+}
+function tick(now){
+  handle=requestAnimationFrame(tick)
+  // A quarter of a 60 Hz interval absorbs the jitter of the display clock.
+  if(now<due-4)return
+  due+=1000/rate()
+  if(due<now)due=now+1000/rate()
+  guard(()=>{
+    const measured=now>=probe&&(samples.length>0||doubtful(now))
+    if(measured)finish()
+    const started=performance.now()
+    if(previous)room.step(Math.min(.1,(now-previous)/1000))
+    previous=now
+    paint()
+    if(measured){finish();judge(performance.now()-started,now)}
+  })
+}
+// Waits until the video card has drawn everything.
+const pixel=new Uint8Array(4)
+function finish(){
+  const {gl}=room
+  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+}
+// The resolution follows the frames that really reach the screen. Every two seconds they are
+// counted; only when some are missing, or a lowered resolution could return, a few are timed.
+function doubtful(now){
+  const real=mark?(frames-mark.frames)*1000/(now-mark.now):rate()
+  slow=real<rate()*.93
+  mark={now,frames}
+  probe=now+2000
+  return slow||room.scale<1&&now>scaled+patience
+}
+// It drops when the computer is too slow for the chosen rate, not when something else holds the
+// frames back. If a return was too early, the next one waits twice as long.
+function judge(cost,now){
+  probe=now+60
+  if(samples.push(cost)<7)return
+  const load=samples.sort((a,b)=>a-b)[3]*rate()/1000
+  let scale=room.scale
+  if(slow&&load>.85){
+    scale=Math.max(.5,scale*.85)
+    if(now<scaled+60000&&risen)patience=Math.min(patience*2,1800000)
+  }else if(!slow&&load<.88&&scale<1)scale=Math.min(1,scale/.85)
+  samples=[]
+  mark=null
+  probe=now+2000
+  if(scale===room.scale)return
+  risen=scale>room.scale
+  room.scale=scale
+  scaled=now
+  fit()
+}
+function schedule(){
+  cancelAnimationFrame(handle)
+  previous=due=0
+  samples=[]
+  mark=null
+  probe=performance.now()+2000
+  if(running())handle=requestAnimationFrame(tick);else guard(paint)
+}
+function pause(value){userPaused=!!value;schedule()}
+function configure(values){
+  const {quality}=settings
+  assign(values??{})
+  if(settings.mode!==mode)return change()
+  if(room&&settings.quality!==quality){room.scale=1;guard(fit)}
+  schedule()
+}
+function fullscreen(){
+  // The host of the wallpaper may forbid it.
+  (document.fullscreenElement?document.exitFullscreen():page.requestFullscreen()).catch(()=>{})
+}
+const undo=[]
+function on(target,type,run){
+  target.addEventListener(type,run)
+  undo.push(()=>target.removeEventListener(type,run))
+}
+function destroy(){
+  mode=null
+  clearInterval(clock)
+  for(const off of undo)off()
+  release()
+}
+// Used by the Plasma package and the checks.
+window.caveWallpaper=Object.freeze({pause,configure,fullscreen,destroy,
+  seek(seconds){if(Number.isFinite(seconds))guard(()=>{room.seek(Math.max(0,seconds));paint()})},
+  getStats:()=>({ready:!!room,paused:!running(),time:room?.time??0,frames,
+    resolution:[canvas.width,canvas.height],scale:room?.scale??1,hour:hourOfDay(),settings:{...settings}})})
+// Lively sliders use whole percentages and minutes; its lists send the index of an item.
+window.livelyPropertyListener=(name,value)=>{
+  if(name==='paused')return pause(value===true)
+  if(choices[name]){
+    if(name==='mode'&&choices.mode[value])memory.mode=choices.mode[value]
+    if(Number.isInteger(value)&&choices[name][value]!==undefined)configure({[name]:choices[name][value]})
+  }else if(typeof value==='number'&&Number.isFinite(value))
+    configure({[name]:value/(name==='hour'?60:['light','dust'].includes(name)?100:1)})
+}
+window.wallpaperPropertyListener={
+  setPaused(value){hostPaused=!!value;schedule()},
+  applyUserProperties(properties){configure(Object.fromEntries(Object.entries(properties??{}).map(([key,item])=>[key,item?.value])))}
+}
+on(document,'visibilitychange',schedule)
+on(window,'resize',()=>guard(fit))
+on(reduced,'change',schedule)
+on(window,'keydown',event=>{
+  if(event.repeat||event.ctrlKey||event.metaKey||event.altKey)return
+  if(event.code==='Space'){event.preventDefault();pause(!userPaused)}
+  if(event.code==='KeyF'){event.preventDefault();fullscreen()}
+})
+function watch(){
+  const own=canvas
+  on(own,'dblclick',fullscreen)
+  // A new driver, sleep or a crash of the video card takes everything on the card away.
+  // The scene is built again at the same moment.
+  on(own,'webglcontextlost',event=>{
+    if(own!==canvas)return
+    event.preventDefault()
+    moment=room?.time??moment
+    close()
+  })
+  on(own,'webglcontextrestored',()=>own===canvas&&start())
+}
+watch()
+// A paused picture still follows the clock once a minute.
+const clock=setInterval(()=>{if(settings.timeMode==='auto'&&!running()&&!document.hidden)guard(paint)},60000)
+start()
