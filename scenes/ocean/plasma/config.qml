@@ -12,106 +12,151 @@ ColumnLayout {
     property string cfg_timeMode: Settings.schema.timeMode.default
     property int cfg_hour: Settings.schema.hour.default
     property int cfg_minute: Settings.schema.minute.default
+    property string cfg_moon: Settings.schema.moon.default
+    property string cfg_clouds: Settings.schema.clouds.default
+    property string cfg_depth: Settings.schema.depth.default
+    property string cfg_clarity: Settings.schema.clarity.default
+    property int cfg_waves: Settings.schema.waves.default
+    property int cfg_current: Settings.schema.current.default
+    property int cfg_rays: Settings.schema.rays.default
+    property string cfg_fish: Settings.schema.fish.default
+    property int cfg_plankton: Settings.schema.plankton.default
+    property string cfg_bubbles: Settings.schema.bubbles.default
+    property string cfg_glow: Settings.schema.glow.default
+    property int cfg_light: Settings.schema.light.default
+    property string cfg_sway: Settings.schema.sway.default
     property string cfg_quality: Settings.schema.quality.default
+    property string cfg_load: Settings.schema.load.default
     property string cfg_resolution: Settings.schema.resolution.default
     property string cfg_edges: Settings.schema.edges.default
     property string cfg_water: Settings.schema.water.default
+    property string cfg_haze: Settings.schema.haze.default
+    property string cfg_shadows: Settings.schema.shadows.default
+    property string cfg_corals: Settings.schema.corals.default
     property int cfg_fps: Settings.schema.fps.default
+    property bool cfg_paused: false
     property bool cfg_autoPause: true
 
-    // Some settings work in the 3D version only.
-    readonly property bool solid: cfg_mode === "3d"
-    readonly property var modes: Object.keys(Settings.schema.mode.options)
-    readonly property var timeModes: Object.keys(Settings.schema.timeMode.options)
-    readonly property var qualities: Object.keys(Settings.schema.quality.options)
+    // Every row is made from the name of its setting. The hour brings its minutes along.
+    readonly property var groups: [
+        { name: "Свет и небо", keys: ["timeMode", "hour", "moon", "clouds", "light"] },
+        { name: "Море и рыбы", keys: ["depth", "clarity", "waves", "current", "rays", "fish", "plankton", "bubbles", "glow", "sway"] },
+        { name: "Отрисовка", keys: ["quality", "load", "resolution", "edges", "water", "haze", "shadows", "corals", "fps", "paused", "autoPause"] }
+    ]
+    readonly property var special: ({
+        hour: { label: "Точное время" },
+        autoPause: { label: "Автопауза", note: "Когда экран закрыт развёрнутым окном" }
+    })
+    function title(key) {
+        // The value stands beside its slider: no need for the notes in brackets.
+        return (special[key] || Settings.schema[key]).label.replace(/ \(.*\)$/, "");
+    }
+    function get(key) { return config["cfg_" + key]; }
+    function set(key, value) { config["cfg_" + key] = value; }
     function twoDigits(value) { return String(value).padStart(2, "0"); }
+    // One width for the names of all groups: nothing jumps when another one is opened.
+    readonly property real names: {
+        let most = 0;
+        for (const group of groups) for (const key of group.keys) most = Math.max(most, letters.advanceWidth(title(key)));
+        return Math.ceil(most) + 4;
+    }
+    FontMetrics { id: letters }
 
-    GridLayout {
-        columns: 2
-        columnSpacing: 12
-        Label { text: Settings.schema.mode.label }
+    RowLayout {
+        spacing: 12
+        Label { text: config.title("mode"); Layout.preferredWidth: config.names }
         ComboBox {
-            Layout.minimumWidth: modeMetrics.width + 70
-            TextMetrics { id: modeMetrics; text: Settings.schema.mode.options["2.5d"] }
-            model: config.modes.map(name => Settings.schema.mode.options[name])
-            currentIndex: config.modes.indexOf(config.cfg_mode)
-            onActivated: config.cfg_mode = config.modes[currentIndex]
-        }
-        Label { text: Settings.schema.timeMode.label }
-        ComboBox {
-            Layout.minimumWidth: metrics.width + 70
-            TextMetrics { id: metrics; text: Settings.schema.timeMode.options.auto }
-            model: config.timeModes.map(name => Settings.schema.timeMode.options[name])
-            currentIndex: config.timeModes.indexOf(config.cfg_timeMode)
-            onActivated: config.cfg_timeMode = config.timeModes[currentIndex]
-        }
-        Label { text: "Точное время"; enabled: clock.enabled }
-        RowLayout {
-            id: clock
-            enabled: config.cfg_timeMode === "manual"
-            SpinBox {
-                from: Settings.schema.hour.min; to: Settings.schema.hour.max
-                editable: true; wrap: true
-                value: config.cfg_hour
-                textFromValue: config.twoDigits
-                onValueModified: config.cfg_hour = value
-            }
-            Label { text: ":" }
-            SpinBox {
-                from: Settings.schema.minute.min; to: Settings.schema.minute.max
-                editable: true; wrap: true
-                value: config.cfg_minute
-                textFromValue: config.twoDigits
-                onValueModified: config.cfg_minute = value
-            }
-        }
-        Label { text: Settings.schema.quality.label }
-        ComboBox {
-            model: config.qualities.map(name => Settings.schema.quality.options[name])
-            currentIndex: config.qualities.indexOf(config.cfg_quality)
-            onActivated: config.cfg_quality = config.qualities[currentIndex]
-        }
-        Label { text: Settings.schema.resolution.label; visible: config.solid }
-        ComboBox {
+            readonly property var values: Object.keys(Settings.schema.mode.options)
             Layout.fillWidth: true
-            visible: config.solid
-            readonly property var names: Object.keys(Settings.schema.resolution.options)
-            model: names.map(name => Settings.schema.resolution.options[name])
-            currentIndex: names.indexOf(config.cfg_resolution)
-            onActivated: config.cfg_resolution = names[currentIndex]
-        }
-        Label { text: Settings.schema.edges.label; visible: config.solid }
-        ComboBox {
-            Layout.fillWidth: true
-            visible: config.solid
-            readonly property var names: Object.keys(Settings.schema.edges.options)
-            model: names.map(name => Settings.schema.edges.options[name])
-            currentIndex: names.indexOf(config.cfg_edges)
-            onActivated: config.cfg_edges = names[currentIndex]
-        }
-        Label { text: Settings.schema.water.label; visible: config.solid }
-        ComboBox {
-            Layout.fillWidth: true
-            visible: config.solid
-            readonly property var names: Object.keys(Settings.schema.water.options)
-            model: names.map(name => Settings.schema.water.options[name])
-            currentIndex: names.indexOf(config.cfg_water)
-            onActivated: config.cfg_water = names[currentIndex]
-        }
-        Label { text: Settings.schema.fps.label }
-        SpinBox {
-            from: Settings.schema.fps.min; to: Settings.schema.fps.max
-            stepSize: 5
-            editable: true
-            value: config.cfg_fps
-            onValueModified: config.cfg_fps = value
-        }
-        Label { text: "Автопауза" }
-        CheckBox {
-            text: "Когда экран закрыт развёрнутым окном"
-            checked: config.cfg_autoPause
-            onToggled: config.cfg_autoPause = checked
+            Layout.maximumWidth: 420
+            model: values.map(name => Settings.schema.mode.options[name])
+            currentIndex: values.indexOf(config.cfg_mode)
+            onActivated: config.cfg_mode = values[currentIndex]
         }
     }
-    Item { Layout.fillHeight: true }
+    TabBar {
+        id: tabs
+        Layout.fillWidth: true
+        Repeater {
+            model: config.groups
+            TabButton { text: modelData.name }
+        }
+    }
+    ScrollView {
+        id: scroll
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.minimumHeight: 160
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            width: scroll.availableWidth
+            Repeater {
+                model: config.groups[tabs.currentIndex].keys
+                RowLayout {
+                    id: row
+                    readonly property string key: modelData
+                    readonly property var item: Settings.schema[key] || ({})
+                    readonly property bool list: item.options !== undefined
+                    readonly property bool clock: key === "hour"
+                    readonly property bool number: !clock && item.max !== undefined
+                    readonly property bool flag: !clock && !list && !number
+                    spacing: 12
+                    // Some settings work in the 3D version only.
+                    visible: !item.only || item.only === config.cfg_mode
+                    enabled: !clock || config.cfg_timeMode !== "auto"
+
+                    Label { text: config.title(row.key); Layout.preferredWidth: config.names }
+                    ComboBox {
+                        readonly property var values: row.list ? Object.keys(row.item.options) : []
+                        visible: row.list
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        model: values.map(name => row.item.options[name])
+                        currentIndex: row.list ? values.indexOf(config.get(row.key)) : -1
+                        onActivated: config.set(row.key, values[currentIndex])
+                    }
+                    SpinBox {
+                        visible: row.clock
+                        from: Settings.schema.hour.min; to: Settings.schema.hour.max
+                        editable: true; wrap: true
+                        value: config.cfg_hour
+                        textFromValue: config.twoDigits
+                        onValueModified: config.cfg_hour = value
+                    }
+                    Label { visible: row.clock; text: ":" }
+                    SpinBox {
+                        visible: row.clock
+                        from: Settings.schema.minute.min; to: Settings.schema.minute.max
+                        editable: true; wrap: true
+                        value: config.cfg_minute
+                        textFromValue: config.twoDigits
+                        onValueModified: config.cfg_minute = value
+                    }
+                    Slider {
+                        visible: row.number
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        from: row.number ? row.item.min : 0; to: row.number ? row.item.max : 1
+                        stepSize: 5
+                        snapMode: Slider.SnapAlways
+                        value: row.number ? config.get(row.key) : 0
+                        onMoved: config.set(row.key, Math.round(value))
+                    }
+                    Label {
+                        visible: row.number
+                        text: !row.number ? "" : config.get(row.key) + (row.key === "fps" ? " кадров в секунду" : "%")
+                    }
+                    CheckBox {
+                        visible: row.flag
+                        text: (config.special[row.key] || {}).note || ""
+                        checked: row.flag && config.get(row.key)
+                        onToggled: config.set(row.key, checked)
+                    }
+                    Item { Layout.fillWidth: !row.list && !row.number }
+                }
+            }
+        }
+    }
 }

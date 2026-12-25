@@ -24,7 +24,7 @@
 
 ### Ocean Paradise - Live Wallpaper
 
-Тропический коралловый риф: рыбы, кораллы в течении, волны и солнечные лучи. [scenes/ocean](scenes/ocean)
+Тропический коралловый риф: стаи рыб, кораллы в течении, волны над головой, лучи солнца и лунные ночи. [scenes/ocean](scenes/ocean)
 
 ![Ocean Paradise: сутки за 12 секунд](scenes/ocean/docs/preview.gif)
 

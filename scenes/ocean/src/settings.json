@@ -1,30 +1,240 @@
 {
   "mode": {
-    "label": "Версия сцены", "default": "3d",
-    "options": {"3d": "3D (трёхмерный риф)", "2.5d": "2.5D (лёгкая, меньше нагрузка)"}
+    "label": "Версия сцены",
+    "default": "3d",
+    "options": {
+      "3d": "3D (трёхмерный риф)",
+      "2.5d": "2.5D (лёгкая, меньше нагрузка)"
+    }
   },
   "timeMode": {
-    "label": "Время суток", "default": "auto",
-    "options": {"auto": "По часам компьютера", "manual": "Вручную"}
+    "label": "Время суток",
+    "default": "auto",
+    "options": {
+      "auto": "По часам компьютера",
+      "manual": "Вручную",
+      "cycle": "Сутки за 2 минуты"
+    }
   },
-  "hour": {"label": "Вручную: часы", "default": 9, "min": 0, "max": 23},
-  "minute": {"label": "Вручную: минуты", "default": 30, "min": 0, "max": 59},
-  "parallax": {"label": "Реакция на курсор", "default": true},
+  "hour": {
+    "label": "Вручную: часы",
+    "default": 9,
+    "min": 0,
+    "max": 23
+  },
+  "minute": {
+    "label": "Вручную: минуты",
+    "default": 30,
+    "min": 0,
+    "max": 59
+  },
+  "moon": {
+    "label": "Луна",
+    "default": "full",
+    "options": {
+      "new": "Новолуние (луны нет)",
+      "young": "Молодой месяц (вечером до 21:00)",
+      "half": "Половина, растёт (до полуночи)",
+      "large": "Почти полная, растёт (до 3:00)",
+      "full": "Полная (всю ночь)",
+      "waning": "Почти полная, убывает (с 21:00)",
+      "last": "Половина, убывает (с полуночи)",
+      "old": "Старый месяц (с 3:00 до рассвета)"
+    }
+  },
+  "clouds": {
+    "label": "Облака над морем",
+    "only": "3d",
+    "default": "few",
+    "options": {
+      "none": "Нет",
+      "few": "Мало",
+      "some": "Обычно",
+      "many": "Много",
+      "most": "Почти всё небо"
+    }
+  },
+  "depth": {
+    "label": "Глубина",
+    "only": "3d",
+    "default": "usual",
+    "options": {
+      "shallow": "Мелко (светло, волны близко)",
+      "usual": "Обычная",
+      "deep": "Глубоко (темнее и синее)"
+    }
+  },
+  "clarity": {
+    "label": "Прозрачность воды",
+    "only": "3d",
+    "default": "clear",
+    "options": {
+      "crystal": "Кристальная (видно очень далеко)",
+      "clear": "Чистая",
+      "hazy": "Лёгкая дымка",
+      "murky": "Мутная"
+    }
+  },
+  "waves": {
+    "label": "Волны на поверхности (%)",
+    "only": "3d",
+    "default": 100,
+    "min": 0,
+    "max": 200
+  },
+  "current": {
+    "label": "Течение (%)",
+    "default": 100,
+    "min": 0,
+    "max": 200
+  },
+  "rays": {
+    "label": "Лучи света (%)",
+    "default": 100,
+    "min": 0,
+    "max": 200
+  },
+  "fish": {
+    "label": "Рыбы",
+    "default": "some",
+    "options": {
+      "none": "Нет",
+      "few": "Мало",
+      "some": "Обычно",
+      "many": "Много",
+      "most": "Очень много"
+    }
+  },
+  "plankton": {
+    "label": "Частицы в воде (%)",
+    "default": 100,
+    "min": 0,
+    "max": 200
+  },
+  "bubbles": {
+    "label": "Пузырьки",
+    "only": "3d",
+    "default": "few",
+    "options": {
+      "none": "Нет",
+      "few": "Изредка",
+      "many": "Часто"
+    }
+  },
+  "glow": {
+    "label": "Свечение воды ночью",
+    "only": "3d",
+    "default": "some",
+    "options": {
+      "none": "Нет",
+      "some": "Слабое",
+      "many": "Сильное"
+    }
+  },
+  "light": {
+    "label": "Яркость (%)",
+    "default": 100,
+    "min": 50,
+    "max": 150
+  },
+  "parallax": {
+    "label": "Реакция на курсор",
+    "default": true
+  },
+  "sway": {
+    "label": "Покачивание камеры",
+    "default": "slight",
+    "options": {
+      "none": "Нет",
+      "slight": "Лёгкое",
+      "strong": "Как у ныряльщика"
+    }
+  },
   "quality": {
-    "label": "Качество", "default": "auto",
-    "options": {"auto": "Авто", "low": "Low", "medium": "Medium", "high": "High", "ultra": "Ultra"}
+    "label": "Качество",
+    "default": "auto",
+    "options": {
+      "auto": "Авто (подбирается под компьютер)",
+      "low": "Экономичное",
+      "medium": "Среднее",
+      "high": "Высокое",
+      "ultra": "Ультра"
+    }
+  },
+  "load": {
+    "label": "Нагрузка на видеокарту",
+    "only": "3d",
+    "default": "free",
+    "options": {
+      "free": "Без ограничений (самая чёткая картинка)",
+      "medium": "Средняя (чуть менее чёткая)",
+      "low": "Низкая (менее чёткая)",
+      "least": "Минимальная (наименее чёткая)"
+    }
   },
   "resolution": {
-    "label": "Разрешение", "only": "3d", "default": "full",
-    "options": {"full": "Полное", "medium": "Среднее (меньше нагрузка)", "low": "Низкое (ещё меньше нагрузка)"}
+    "label": "Разрешение",
+    "only": "3d",
+    "default": "full",
+    "options": {
+      "full": "Полное",
+      "medium": "Среднее (меньше нагрузка)",
+      "low": "Низкое (ещё меньше нагрузка)"
+    }
   },
   "edges": {
-    "label": "Края предметов", "only": "3d", "default": "smooth",
-    "options": {"smooth": "Сглаженные", "plain": "Без сглаживания (меньше нагрузка)"}
+    "label": "Края предметов",
+    "only": "3d",
+    "default": "smooth",
+    "options": {
+      "smooth": "Сглаженные",
+      "plain": "Без сглаживания (меньше нагрузка)"
+    }
   },
   "water": {
-    "label": "Вода", "only": "3d", "default": "full",
-    "options": {"full": "Подробная", "simple": "Упрощённая (меньше нагрузка)"}
+    "label": "Вода",
+    "only": "3d",
+    "default": "full",
+    "options": {
+      "full": "Подробная",
+      "simple": "Упрощённая (меньше нагрузка)"
+    }
   },
-  "fps": {"label": "Частота кадров", "default": 30, "min": 15, "max": 60}
+  "haze": {
+    "label": "Дымка и лучи света",
+    "only": "3d",
+    "default": "full",
+    "options": {
+      "full": "Подробные",
+      "simple": "Упрощённые (меньше нагрузка)"
+    }
+  },
+  "shadows": {
+    "label": "Тени",
+    "only": "3d",
+    "default": "full",
+    "options": {
+      "full": "Подробные",
+      "simple": "Упрощённые (меньше нагрузка)"
+    }
+  },
+  "corals": {
+    "label": "Кораллы",
+    "only": "3d",
+    "default": "full",
+    "options": {
+      "full": "Подробные",
+      "simple": "Упрощённые (меньше нагрузка)"
+    }
+  },
+  "fps": {
+    "label": "Частота кадров",
+    "default": 30,
+    "min": 15,
+    "max": 120
+  },
+  "paused": {
+    "label": "Пауза анимации",
+    "default": false
+  }
 }

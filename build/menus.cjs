@@ -69,12 +69,13 @@ function fromRanges({defaults, ranges, choices}, spatial) {
 
 // Scenes described by src/settings.json. "only" names the version of the scene that knows a setting.
 function fromSchema(schema) {
-  const table = (list, flag, extra) => Object.fromEntries(Object.entries(schema).map(([key, item], order) => {
+  const table = (list, flag, title, extra) => Object.fromEntries(Object.entries(schema).map(([key, item], order) => {
     if (item.options) return [key, list(item, order)];
-    if (typeof item.default === 'boolean') return [key, {...extra(order), type: flag, text: item.label, value: item.default}];
-    return [key, {...extra(order), type: 'slider', text: item.label, min: item.min, max: item.max, step: 1, value: item.default}];
+    if (typeof item.default === 'boolean') return [key, {...extra(item, order), type: flag, text: title(item), value: item.default}];
+    return [key, {...extra(item, order), type: 'slider', text: title(item), min: item.min, max: item.max, step: 1, value: item.default}];
   }));
-  const title = item => item.only ? marked(item.label) : item.label;
+  // A name that ends with a note in brackets takes the mark into them.
+  const title = ({only, label}) => !only ? label : label.endsWith(')') ? label.slice(0, -1) + '; только 3D)' : marked(label);
   // Shown unless another version is chosen.
   const condition = item => item.only && {condition: Object.keys(schema.mode.options).filter(mode => mode !== item.only)
     .map(mode => `mode.value != ${Object.keys(schema.mode.options).indexOf(mode)}`).join(' && ')};
@@ -82,9 +83,10 @@ function fromSchema(schema) {
   // No parallax: the desktop icon layer of Plasma keeps the mouse from the wallpaper.
   const shown = Object.entries(schema).filter(([key]) => key !== 'parallax');
   return {
-    lively: table(item => ({type: 'dropdown', text: title(item), items: Object.values(item.options), value: chosen(item)}), 'checkbox', () => ({})),
+    lively: table(item => ({type: 'dropdown', text: title(item), items: Object.values(item.options), value: chosen(item)}), 'checkbox', title, () => ({})),
     engine: table((item, order) => ({order, type: 'combo', text: item.label, value: chosen(item), ...condition(item),
-      options: Object.values(item.options).map((label, value) => ({label, value}))}), 'bool', order => ({order})),
+      options: Object.values(item.options).map((label, value) => ({label, value}))}), 'bool', item => item.label,
+      (item, order) => ({order, ...condition(item)})),
     plasma: [...shown.map(([key, item]) => [key, typeof item.default === 'number' ? 'Int' : type[typeof item.default], item.default]), ['autoPause', 'Bool', true]],
     keys: shown.map(([key]) => key),
     script: {schema}

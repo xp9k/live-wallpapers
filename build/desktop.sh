@@ -81,8 +81,11 @@ for scene in "$@"; do
         ny) id=org.ny.livewallpaper versions=only
             night='mean>.2&&mean<.26?1:0' day='mean>.25&&mean.r<1.45*mean.b?1:0' ;;
         tlou) id=org.tlou.stillalive ;;
-        ocean) id=org.xp9k.oceanparadise midnight=23 noon=12 quality=low more="d.writeConfig('minute', 0);"
-            night='mean<.16&&mean>.02&&mean.b>1.3*mean.r?1:0' day='mean>.25?1:0' ;;
+        # The still picture and the loading screen are dark at night too, but only the living reef
+        # turns this blue without the moon.
+        ocean) id=org.xp9k.oceanparadise midnight=23 noon=12 quality=low
+            more="d.writeConfig('minute', 0); d.writeConfig('moon', 'new');"
+            night='mean<.16&&mean>.02&&mean.b>2.3*mean.r?1:0' day='mean>.25?1:0' ;;
         *) echo "Unknown scene: $scene" >&2; exit 2 ;;
     esac
     # The picture of the scene before must not pass for this one.

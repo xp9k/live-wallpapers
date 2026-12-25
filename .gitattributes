@@ -1,2 +1,4 @@
 *.sh text eol=lf
 *.spec text eol=lf
+# Models may look like text to Git.
+*.bin binary

@@ -70,6 +70,14 @@ done
 %{wallpapers}/*
 
 %changelog
+* Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.4.0-1
+- Ocean Paradise: the 3D version is a new reef with real geometry: grown corals, sea fans,
+  anemones, ten kinds of fish, waves seen from below, sun rays and light on the sand.
+- Ocean Paradise: new settings for the moon, clouds, depth, clarity of the water, waves,
+  current, rays, fish, plankton, bubbles, glow at night, brightness and sway of the camera,
+  and more ways to lower the load on the graphics card. A whole day in two minutes.
+- Ocean Paradise: the 2.5D version follows those that suit it. Saved settings are kept.
+
 * Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.3.0-1
 - Beach: new settings for the direction of the sunrise (full circle), the phase of the moon
   and the amount of clouds, in the 3D and the 2.5D version.

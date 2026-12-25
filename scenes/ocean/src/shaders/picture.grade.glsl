@@ -4,6 +4,7 @@ uniform vec4 cycle;
 uniform vec2 sourceAngle;
 uniform float direct;
 uniform vec3 sunTint;
+uniform float rays;           // strength of the shafts of light
 uniform vec3 view;            // width and height a metre away, shift of the lens
 varying vec3 keep,grey,blush,veil,shaft;
 void grade(){
@@ -25,5 +26,5 @@ void grade(){
   // Share of the lit water that lies in front of the point.
   float center=2.1/sourceAngle.y;
   shaft=(sunTint*mix(vec3(.105,.205,.226),vec3(.21,.155,.095),gold)*direct+vec3(.002,.008,.019)*moon)
-    *smoothstep(center-1.7,center+1.5,depth);
+    *smoothstep(center-1.7,center+1.5,depth)*rays;
 }

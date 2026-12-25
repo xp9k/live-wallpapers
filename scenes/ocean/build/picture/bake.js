@@ -2,14 +2,14 @@
 // Every coral becomes a card: its colour in full sun, the share of the sun in it, and how
 // strongly it answers to the caustics. The light of an hour is put together at run time.
 import * as T from '../../../../libs/three/three.module.min.js'
-import {observer} from '../../src/modules/camera.js'
-import {lighting} from '../../src/modules/lighting.js'
-import {ocean} from '../../src/modules/ocean.js'
-import {colonies} from '../../src/modules/corals.js'
-import {plantReef} from '../../src/modules/reef.js'
-import {detail} from '../../src/modules/detail.js'
+import {observer} from './reef/camera.js'
+import {lighting} from './reef/lighting.js'
+import {ocean} from './reef/ocean.js'
+import {colonies} from './reef/corals.js'
+import {plantReef} from './reef/reef.js'
+import {detail} from './reef/detail.js'
 import {settings} from '../../src/modules/settings.js'
-import {anatomy} from '../../src/assets/models/reef-fish.js'
+import {anatomy} from './reef/reef-fish.js'
 
 // Pixels for one unit of the view, a metre away. The rim is what the moving eye may uncover.
 export const density=1500,half=[.8,.56]

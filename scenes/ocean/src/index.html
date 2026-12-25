@@ -1,14 +1,20 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="loading">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a4a6b">
+  <meta name="description" content="Коралловый риф, рыбы, волны над головой и лучи солнца в воде. Живые обои WebGL 2.">
   <title>Ocean Paradise - Live Wallpaper</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
-  <script defer src="main.js"></script>
+  <script src="main.js" defer></script>
 </head>
 <body>
-  <canvas aria-label="Тропический риф"></canvas>
+  <main>
+    <img id="still" src="still.jpg" alt="Песчаная дорожка между коралловыми рифами под волнами" draggable="false">
+    <p id="loader" role="status">Загрузка</p>
+    <canvas id="scene" aria-label="Коралловый риф: рыбы, кораллы в течении, волны над головой и лучи света"></canvas>
+  </main>
 </body>
 </html>
