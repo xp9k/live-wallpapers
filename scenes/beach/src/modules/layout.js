@@ -1,0 +1,49 @@
+// Metres. Y is up, the sea lies towards -Z, the mean water level is y = 0.
+// view: the lens of the reference photo, 2720 x 1530. It looks level and is shifted down, so
+// that upright things stay upright. s below is the distance from the eye out to sea, s = -z.
+export const view={width:2720,height:1530,horizon:521,focal:1836,focus:.45,eye:[0,3.6,0]}
+
+// The part of the reference that a screen of another shape shows, in shares of its size.
+export function crop(width,height){
+  const aspect=width/height/(view.width/view.height),w=Math.min(1,aspect),h=Math.min(1,1/aspect),level=view.horizon/view.height
+  return {left:view.focus*(1-w),top:Math.min(.42*(1-h),level-.23*h),width:w,height:h}
+}
+
+// The palm stands on a mound of its roots. A narrow screen moves it into the picture.
+export const palm={x:5.82,z:-9.3,mound:.24,spread:.85}
+export const palmX=frame=>Math.min(palm.x,((frame.left+frame.width-.5)*view.width-210)/view.focal*-palm.z)
+
+// Distance of the mean waterline from the eye: farther on the right, with shallow cusps.
+export function shoreline(x){
+  const t=Math.max(0,Math.min(1,(x+1.4)/7.5))
+  return 11.35+.95*t*t*(3-2*t)+.22*Math.sin(x*.41+.6)+.1*Math.sin(x*1.13+2.1)
+}
+// Height of the smooth ground, dry beach and sea floor. The relief of the sand is added to it.
+export function bed(x,z,trunk=palm.x){
+  const r=-z-shoreline(x)
+  let y
+  // Above the reach of common waves the beach climbs a low berm, where the swash dies.
+  if(r<0){const t=Math.max(0,Math.min(1,(-r-1.7)/2.4));y=.46*(1-Math.exp(r*.185))+.3*t*t*(3-2*t)}
+  else{const far=Math.max(0,r-34);y=-(.036*r+.245*(1-Math.exp(-r/5))+.0009*far*far/(1+.004*far))}
+  const dx=x-trunk,dz=z-palm.z
+  return y+palm.mound*Math.exp(-(dx*dx+dz*dz)/(palm.spread*palm.spread))
+}
+// The same ground for shaders. trunkX follows palmX.
+export const shore={
+  uniforms:{trunkX:{value:palm.x}},
+  glsl:`
+uniform float trunkX;
+float shoreline(float x){
+  float t=clamp((x+1.4)/7.5,0.,1.);
+  return 11.35+.95*t*t*(3.-2.*t)+.22*sin(x*.41+.6)+.1*sin(x*1.13+2.1);
+}
+float bed(vec2 q){ // q = world xz
+  float r=-q.y-shoreline(q.x),far=max(0.,r-34.);
+  float t=clamp((-r-1.7)/2.4,0.,1.);
+  float y=r<0.?.46*(1.-exp(r*.185))+.3*t*t*(3.-2.*t):-(.036*r+.245*(1.-exp(-r/5.))+.0009*far*far/(1.+.004*far));
+  vec2 d=q-vec2(trunkX,${palm.z.toFixed(2)});
+  return y+${palm.mound.toFixed(3)}*exp(-dot(d,d)/${(palm.spread*palm.spread).toFixed(4)});
+}
+`}
+// The rectangle of the simulated surf, world x and distance s. Beyond it the swell is analytic.
+export const area={left:-36,right:36,near:6,far:46}

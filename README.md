@@ -4,6 +4,12 @@
 
 На анимациях полные сутки, от полудня до полудня, за 12 секунд.
 
+### Beach - Live Wallpaper
+
+Прибой на песчаном пляже, пальма на морском ветру, облака с тенями, солнце и луна над водой. [scenes/beach](scenes/beach)
+
+![Beach - сутки за 12 секунд](scenes/beach/docs/preview.gif)
+
 ### Cave - Live Wallpaper
 
 Жилая пещера: луч солнца, а ночью луны из провала в своде, папоротники, светлячки. [scenes/cave](scenes/cave)
@@ -28,11 +34,11 @@
 
 | Система | Файл | Инструкция |
 |---|---|---|
-| Windows | `cave-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
+| Windows | `beach-wallpaper-win-<версия>.zip`, `cave-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
 | MOS 12 | `live-wallpapers-<версия>-1.mos12.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
 | MOS 13 | `live-wallpapers-<версия>-1.mos13.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
 
-У каждой сцены свой ZIP: Lively читает из архива один `LivelyInfo.json` и добавляет в библиотеку одни обои. Все три архива можно перетащить в окно Lively сразу. ZIP с Ocean Paradise подходит и для Wallpaper Engine.
+У каждой сцены свой ZIP. Lively читает из архива один `LivelyInfo.json` и добавляет в библиотеку одни обои. Все архивы можно перетащить в окно Lively сразу. ZIP с Ocean Paradise подходит и для Wallpaper Engine.
 
 Общий RPM заменяет прежние отдельные пакеты `cave-wallpaper`, `ocean-paradise-wallpaper` и `tlou-wallpaper`. Идентификаторы обоев и сохранённые настройки остаются прежними. Отдельный пакет одной сцены рядом с общим не устанавливается.
 
@@ -48,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File build/build.ps1
 
 | Команда | Результат |
 |---|---|
-| `build/build.ps1` | три ZIP и общий RPM для MOS 12 и MOS 13 |
+| `build/build.ps1` | четыре ZIP и общий RPM для MOS 12 и MOS 13 |
 | `build/build.ps1 -Scene cave` | только эта сцена: её ZIP и отдельный RPM |
 | `build/build.ps1 -Scene cave,tlou` | то же для нескольких сцен, у каждой свой RPM |
 | `build/build.ps1 -Target windows` | только ZIP, без WSL |
@@ -65,7 +71,7 @@ npm test -- cave            # состав пакетов и страница в
 npm run still -- cave       # still.jpg и docs/screenshot.jpg после изменения сцены
 npm run preview -- cave     # docs/preview.gif: сутки за 12 секунд (нужен gifski)
 sh build/rpm.sh mos12 live-wallpapers                      # RPM, от root в контейнере
-sh build/desktop.sh mos12 live-wallpapers cave ocean tlou  # снимки в Plasma, .cache/desktop
+sh build/desktop.sh mos12 live-wallpapers beach cave ocean tlou  # снимки в Plasma, .cache/desktop
 ```
 
 ## Устройство
@@ -90,7 +96,7 @@ scenes/<сцена>/
 
 ## Лицензии
 
-Ocean Paradise: MIT, [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Cave и TLOU своей лицензии нет. Three.js: MIT, [libs/three/LICENSE](libs/three/LICENSE).
+Ocean Paradise: MIT, [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave и TLOU своей лицензии нет. Three.js: MIT, [libs/three/LICENSE](libs/three/LICENSE).
 
 TLOU - Live Wallpaper: фанатская работа по мотивам The Last of Us, не связана с Naughty Dog и Sony Interactive Entertainment.
 

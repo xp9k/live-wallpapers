@@ -6,7 +6,7 @@
 const type = {string: 'String', number: 'Double', boolean: 'Bool'};
 
 // Scenes with "defaults" and "ranges" in src/modules/settings.js.
-function fromRanges({defaults, ranges}, spatial) {
+function fromRanges({defaults, ranges, choices}, spatial) {
   const dropdown = (key, text, items, values) => ({type: 'dropdown', text, items, value: values.indexOf(defaults[key])});
   // Lively has whole numbers only: percentages, and minutes for the time of day.
   const slider = (key, text, scale = 1) => ({type: 'slider', text, min: Math.round(ranges[key][0] * scale),
@@ -14,12 +14,14 @@ function fromRanges({defaults, ranges}, spatial) {
   return {
     lively: {
       mode: dropdown('mode', 'Версия сцены', [`3D (${spatial})`, '2.5D (лёгкая, меньше нагрузка)'], ['3d', '2.5d']),
-      timeMode: dropdown('timeMode', 'Время суток', ['По часам компьютера', 'Вручную'], ['auto', 'manual']),
+      timeMode: dropdown('timeMode', 'Время суток', choices.timeMode.map(mode =>
+        ({auto: 'По часам компьютера', manual: 'Вручную', cycle: 'Сутки за 2 минуты'})[mode]), choices.timeMode),
       hour: slider('hour', 'Ручное время суток (минуты от полуночи)', 60),
-      fireflies: slider('fireflies', 'Светлячки ночью'),
+      ...ranges.fireflies && {fireflies: slider('fireflies', 'Светлячки ночью')},
       ...ranges.wind && {wind: slider('wind', 'Сила ветра (%)', 100)},
+      ...ranges.waves && {waves: slider('waves', 'Волны (%)', 100)},
       light: slider('light', 'Яркость (%)', 100),
-      dust: slider('dust', 'Количество пыли (%)', 100),
+      ...ranges.dust && {dust: slider('dust', 'Количество пыли (%)', 100)},
       quality: dropdown('quality', 'Качество', ['Экономичное', 'Высокое', 'Ультра'], ['eco', 'high', 'ultra']),
       fps: slider('fps', 'Частота кадров (FPS)'),
       paused: {type: 'checkbox', text: 'Пауза анимации', value: false}

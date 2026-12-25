@@ -1,0 +1,98 @@
+import * as T from '../../../../libs/three/three.module.min.js'
+import {observer} from './camera.js'
+import {lighting} from './light.js'
+import {developing} from './develop.js'
+import {breeze,period} from './wind.js'
+import {shore} from './layout.js'
+import {detail} from './detail.js'
+import {release} from './shared.js'
+import {sky} from './sky.js'
+import {surf} from './surf.js'
+import {water} from './water.js'
+import {sand} from './sand.js'
+import {palm} from './palm.js'
+
+// Every part of the shore is built, moved and drawn by its own module. The order matters: the
+// surf is simulated before the water and the sand that show it.
+export const parts={sky,surf,palm,sand,water}
+
+// progress(share) is told after every part, 0..1, and may return a promise to wait for.
+export async function createScene(canvas,settings,names=Object.keys(parts),progress){
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'})
+  // Light, waves and surf are kept in pictures of floats.
+  if(!context||!context.getExtension('EXT_color_buffer_float'))return null
+  const renderer=new T.WebGLRenderer({canvas,context})
+  renderer.autoClear=true
+  renderer.setClearColor(0x000000)
+  renderer.debug.onShaderError=(gl,program,...shaders)=>{
+    throw new Error([gl.getProgramInfoLog(program),...shaders.map(shader=>gl.getShaderInfoLog(shader))].join('\n'))
+  }
+  const scene=new T.Scene(),{camera,frame,resize:lens}=observer()
+  scene.matrixWorldAutoUpdate=true
+  const light=lighting()
+  const film=developing(renderer,settings)
+  const world={renderer,scene,camera,frame,settings,light,film,trunkX:()=>shore.uniforms.trunkX.value,hour:12,time:0,
+    texture:async(url,{color=true,repeat=true}={})=>{
+      const map=await new T.TextureLoader().loadAsync(url)
+      if(color)map.colorSpace=T.SRGBColorSpace
+      if(repeat)map.wrapS=map.wrapT=T.RepeatWrapping
+      map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+      return map
+    }}
+  light.daytime(12,frame)
+  // A module gets the world and returns {object, refine(level), resize(w,h), step(t,dt), seek(t), draw(), dispose()}; all
+  // optional. step moves simulated things on, seek brings them to a moment from nothing, draw makes
+  // the pictures that the frame needs. Everything that is a plain function of the time belongs in draw.
+  const live=[]
+  for(const name of names){
+    const part=await parts[name](world)
+    if(part?.object){part.object.name=name;scene.add(part.object)}
+    live.push(part??{})
+    await progress?.(live.length/names.length)
+  }
+  let level,begun=false
+  function clock(t){
+    world.time=t
+    breeze.value.set(settings.wind,t%period,settings.waves,0)
+  }
+  function step(dt){
+    clock(world.time+dt)
+    for(const part of live)part.step?.(world.time,dt)
+  }
+  function resize(width,height){
+    const next=detail[settings.quality]
+    if(next!==level){level=next;for(const part of live)part.refine?.(level)}
+    const ratio=Math.min(devicePixelRatio||1,2)
+    const scale=ratio*Math.min(1,Math.sqrt(level.pixels/(width*height*ratio*ratio)))*api.scale
+    const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
+    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
+    lens(width,height)
+    film.resize(w,h,level)
+    for(const part of live)part.resize?.(w,h)
+  }
+  function draw(hour){
+    world.hour=hour
+    clock(world.time)
+    light.daytime(hour,frame)
+    camera.updateMatrixWorld()
+    for(const part of live)part.draw?.()
+    film.draw(scene,camera,light.now)
+  }
+  const api={world,renderer,resize,step,draw,scale:1,gl:context,parts:live,
+    get time(){return world.time},
+    // Moves to a moment. A short way ahead is played, otherwise, and at first, the parts begin anew.
+    seek(t){
+      if(!begun||t<world.time||t-world.time>1.5){
+        begun=true
+        clock(t)
+        for(const part of live)part.seek?.(t)
+      }else while(world.time<t-1e-6)step(Math.min(1/60,t-world.time))
+    },
+    dispose(){
+      for(const part of live)part.dispose?.()
+      film.dispose()
+      release()
+      renderer.dispose()
+    }}
+  return api
+}

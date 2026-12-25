@@ -1,0 +1,198 @@
+'use strict';
+// Checks of the beach for build/verify.cjs. In Chromium: Lively menu, limits, both versions of the
+// scene (light by time, the path of sun and moon on the water, wind, surf and still air, frame rate,
+// pauses, resize, a lost video card), the switch between them and a computer without WebGL 2.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {defaults} = require('../src/modules/settings.js');
+const {heavens} = require('../src/modules/heavens.js');
+const {view} = require('../src/modules/layout.js');
+
+const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
+const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality String ultra', 'fps Double 30',
+  'timeMode String auto', 'hour Double 17', 'mode String 3d', 'paused Bool false', 'autoPause Bool true'];
+// Where a body stands in the picture, in shares of its size.
+const place = ([x, y, z]) => [.5 - x / z * view.focal / view.width, (view.horizon + y / z * view.focal) / view.height];
+
+async function check({browser, url, out, json}) {
+  const menu = json('LivelyProperties.json');
+  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hour', 'wind', 'waves', 'light', 'quality', 'fps', 'paused']);
+  const page = await browser.newPage({viewport: {width: 1280, height: 720}});
+  const errors = [], requests = [];
+  page.on('request', request => requests.push(path.posix.basename(new URL(request.url()).pathname)));
+  const watch = target => {
+    target.on('pageerror', error => errors.push(error.message));
+    target.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  };
+  watch(page);
+  const stats = () => page.evaluate(() => beachWallpaper.getStats());
+  const ready = () => page.waitForFunction(() => window.beachWallpaper?.getStats().ready, null, {timeout: 120000});
+  const configure = values => page.evaluate(v => beachWallpaper.configure(v), values);
+  const seek = time => page.evaluate(t => beachWallpaper.seek(t), time);
+  // Lively sends every saved value after the page has loaded.
+  const lively = values => page.evaluate(v => { for (const [name, value] of Object.entries(v)) livelyPropertyListener(name, value); }, values);
+  // Mean brightness 0..255 of parts [x, y, width, height] of a moment, or how much they differ
+  // from another moment. Read in the task that drew the picture.
+  const look = (parts, one, other) => page.evaluate(([parts, moments]) => {
+    const copy = document.createElement('canvas'), scene = document.getElementById('scene');
+    const w = copy.width = 640, h = copy.height = 360, context = copy.getContext('2d', {willReadFrequently: true});
+    const [a, b] = moments.map(({time, ...values}) => {
+      beachWallpaper.configure(values);
+      beachWallpaper.seek(time);
+      context.drawImage(scene, 0, 0, w, h);
+      const {data} = context.getImageData(0, 0, w, h);
+      return Float32Array.from({length: w * h}, (_, i) => (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3);
+    });
+    return parts.map(([x, y, width, height]) => {
+      let sum = 0, count = 0;
+      for (let j = Math.floor(y * h); j < (y + height) * h; j++) for (let i = Math.floor(x * w); i < (x + width) * w; i++, count++) {
+        sum += Math.abs(a[j * w + i] - (b ? b[j * w + i] : 0));
+      }
+      return sum / count;
+    });
+  }, [parts, other ? [one, other] : [one]]);
+  const whole = [0, 0, 1, 1], normal = {...defaults, timeMode: 'manual', quality: 'high'};
+
+  // What both versions of the scene must do.
+  async function checkScene(mode, screenshot) {
+    const at = {...normal, mode, time: 9};
+    const hours = {};
+    for (const hour of [0, 7, 12, 17, 22]) [hours[hour]] = await look([whole], {...at, hour});
+    const text = mode + ' ' + JSON.stringify(hours);
+    assert.ok(hours[12] > 80 && hours[12] < 190 && hours[0] > 4 && hours[0] < hours[12] * .45, 'Light by the hour: ' + text);
+    // The lamp changes from the sun to the moon while both are down: nobody may see it.
+    const [change] = await look([whole], {...at, hour: 18.585}, {...at, hour: 18.61});
+    assert.ok(change < 1.5, `${mode}: light jumps between sun and moon: ${change}`);
+
+    // The disc and its path on the water stand in one line, brighter than their surroundings.
+    for (const hour of [17, 22, 0]) {
+      const {lamp} = heavens(hour), [x, y] = place(lamp.to);
+      const parts = [[y - .008, .016], [.36, .16]].flatMap(([top, height]) => [[x - .008, top, .016, height], [x - .17, top, .016, height]]);
+      const [disc, sky, path_, sea] = await look(parts, {...at, hour});
+      assert.ok(disc > sky + 25 && path_ > sea + 8, `${mode}, sun or moon at ${hour}: ${[disc, sky, path_, sea]}`);
+    }
+
+    // Wind moves the palm, waves the shore. Without both everything stands still.
+    const palm = [.72, .03, .27, .3], surf = [.05, .55, .6, .17], sand = [.03, .9, .3, .09];
+    const [crown, shore, ground] = await look([palm, surf, sand], {...at, hour: 17}, {hour: 17, time: 10.3});
+    assert.ok(crown > 1 && shore > 3 && ground < shore / 6, `${mode}, motion: ${[crown, shore, ground]}`);
+    const [calm] = await look([whole], {...at, hour: 12, wind: 0, waves: 0}, {time: 12});
+    assert.ok(calm < .15, `${mode}: moves without wind and waves: ${calm}`);
+
+    // Two pauses, of the user and of the host. The chosen frame rate is an upper limit.
+    await configure({...normal, mode, quality: 'eco', fps: 15});
+    await page.evaluate(() => { beachWallpaper.pause(false); wallpaperPropertyListener.setPaused(true); });
+    assert.equal((await stats()).paused, true);
+    await page.evaluate(() => wallpaperPropertyListener.setPaused(false));
+    const start = await stats();
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => beachWallpaper.pause(true));
+    const end = await stats();
+    assert.ok(end.time > start.time && end.frames > start.frames + 5 && end.frames < start.frames + 50, `${mode}: ${end.frames - start.frames} frames in 3 s`);
+    await page.waitForTimeout(300);
+    assert.deepEqual([(await stats()).time, (await stats()).frames], [end.time, end.frames], mode + ': paused scene must not be drawn');
+
+    await configure({...normal, mode, quality: 'ultra'});
+    await seek(9);
+    await page.setViewportSize({width: 540, height: 960});
+    await page.waitForFunction(() => String(beachWallpaper.getStats().resolution) === '540,960');
+    await page.screenshot({path: path.join(out, 'portrait-' + screenshot), animations: 'disabled'});
+    await page.setViewportSize({width: 1280, height: 720});
+    await page.waitForFunction(() => String(beachWallpaper.getStats().resolution) === '1280,720');
+    await page.screenshot({path: path.join(out, screenshot), animations: 'disabled'});
+
+    // The video card takes everything away and comes back.
+    const [before] = await look([whole], {...at, hour: 17});
+    await page.evaluate(() => {
+      window.card = document.getElementById('scene').getContext('webgl2').getExtension('WEBGL_lose_context');
+      card.loseContext();
+    });
+    await page.waitForFunction(() => !beachWallpaper.getStats().ready);
+    await page.evaluate(() => card.restoreContext());
+    // Once more, in the middle of the building.
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      document.getElementById('scene').addEventListener('webglcontextlost', () => setTimeout(() => card.restoreContext()), {once: true});
+      card.loseContext();
+    });
+    await page.waitForTimeout(100);
+    await ready();
+    assert.deepEqual((await stats()).resolution, [1280, 720], mode + ': size after two losses');
+    const [after] = await look([whole], {...at, hour: 17});
+    assert.ok(Math.abs(after / before - 1) < .01, `${mode}, restored picture: ${[before, after]}`);
+  }
+
+  // The surf is alive in the first picture, the same as when the scene returns to that moment.
+  for (const mode of ['3d', '2.5d']) {
+    await page.goto(url + '?hour=12&quality=high&paused=1&mode=' + mode);
+    await ready();
+    const moment = {...normal, mode, hour: 12, time: 0}, shore = [[.05, .55, .6, .17]];
+    const [first] = await look(shore, moment);
+    await seek(60);
+    const [again] = await look(shore, moment);
+    assert.ok(Math.abs(first - again) < .5, `${mode}, surf at the start: ${[first, again]}`);
+  }
+
+  requests.length = 0;
+  await page.goto(url + '?hour=17&time=4.1&paused=1');
+  await ready();
+  let now = await stats();
+  assert.deepEqual([now.paused, now.settings.timeMode, now.time, now.hour], [true, 'manual', 4.1, 17]);
+  await lively(Object.fromEntries(Object.entries(menu).map(([name, item]) => [name, item.value])));
+  now = await stats();
+  assert.deepEqual(now.settings, defaults, 'The Lively menu starts with the defaults of the scene');
+  assert.equal(now.paused, false);
+  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, timeMode: 1, hour: 1110, fps: 24});
+  now = await stats();
+  assert.deepEqual(now.settings, {wind: .55, waves: 1.7, light: .9, quality: 'eco', timeMode: 'manual', hour: 18.5, fps: 24, mode: '3d'});
+  assert.deepEqual([now.hour, now.paused], [18.5, true]);
+  await lively({quality: 99, hour: null, unknown: 10, toString: 1});
+  await configure({waves: -1, wind: 3, fps: 0, light: 'x', quality: 'invalid'});
+  now = await stats();
+  assert.deepEqual([now.settings.waves, now.settings.wind, now.settings.fps, now.settings.light, now.settings.quality, now.hour],
+    [0, 2, 15, .9, 'eco', 18.5], 'Limits and wrong values');
+  await configure({timeMode: 'cycle', hour: 17});
+  await seek(35);
+  assert.equal((await stats()).hour, 0, 'A day in two minutes');
+
+  await checkScene('3d', '3d.jpg');
+  assert.ok(requests.includes('scene.js') && !requests.includes('picture.js'), '3D must load only its own version: ' + requests);
+  await page.evaluate(() => beachWallpaper.destroy());
+  assert.equal((await stats()).ready, false);
+
+  requests.length = 0;
+  await page.goto(url + '?mode=2.5d&hour=17&time=4.1&paused=1');
+  await ready();
+  now = await stats();
+  assert.deepEqual([now.paused, now.settings.mode, now.time, now.hour], [true, '2.5d', 4.1, 17]);
+  await checkScene('2.5d', '2.5d.jpg');
+  assert.ok(requests.includes('picture.js') && !requests.includes('scene.js'), '2.5D must load only its own version: ' + requests);
+
+  // The other version takes over at the same moment with the same settings.
+  await configure({quality: 'eco', wind: .75, fps: 24});
+  for (const mode of ['3d', '2.5d']) {
+    await seek(33);
+    const kept = await stats();
+    assert.equal(await page.evaluate(mode => {
+      beachWallpaper.configure({mode});
+      return beachWallpaper.getStats().ready;
+    }, mode), false, 'The other version has to load: ' + mode);
+    await ready();
+    now = await stats();
+    assert.deepEqual([now.settings, now.paused, now.time], [{...kept.settings, mode}, true, 33]);
+    assert.ok((await look([whole], {hour: 12, time: 33}))[0] > 40, 'Empty picture after the switch to ' + mode);
+  }
+  await page.evaluate(() => beachWallpaper.destroy());
+
+  const old = await browser.newPage({viewport: {width: 1280, height: 720}});
+  watch(old);
+  await old.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await old.goto(url);
+  const still = await old.evaluate(() => ({ready: beachWallpaper.getStats().ready, width: document.getElementById('still').naturalWidth,
+    scene: getComputedStyle(document.getElementById('scene')).opacity}));
+  assert.ok(!still.ready && still.width > 0 && still.scene === '0', 'Without WebGL 2 the still picture stays: ' + JSON.stringify(still));
+
+  assert.deepEqual(errors, []);
+  console.log('PASS beach: Lively menu, limits, 3D and 2.5D (light by time, sun and moon with their path, wind, surf, still air, frame rate, pauses, resize, restored video card), switch of the version, still picture without WebGL 2');
+}
+module.exports = {id, pictures, saved, check};

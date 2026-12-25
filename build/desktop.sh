@@ -70,6 +70,8 @@ for scene in "$@"; do
     midnight=1 noon=13 quality=eco more=
     night='mean.b>1.2*mean.r&&mean>.03?1:0' day='mean.b<mean.r&&mean>.15?1:0'
     case "$scene" in
+        beach) id=org.xp9k.beach noon=12
+            night='mean<.28&&mean>.025&&mean.b>1.3*mean.r?1:0' day='mean>.35&&mean.b>mean.r?1:0' ;;
         cave) id=org.xp9k.cave ;;
         tlou) id=org.tlou.stillalive ;;
         ocean) id=org.xp9k.oceanparadise midnight=23 noon=12 quality=low more="d.writeConfig('minute', 0);"

@@ -70,6 +70,11 @@ done
 %{wallpapers}/*
 
 %changelog
+* Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.1.0-1
+- New scene: Beach, with a 3D and a light 2.5D version.
+- Cave and TLOU keep their full resolution when the chosen frame rate is above that of the
+  display, and give everything back when the version of the scene is switched.
+
 * Thu Dec 24 2026 xp9k (https://github.com/xp9k) - 2.0.0-1
 - Cave, Ocean Paradise and TLOU are built from one project: one common package with all
   scenes, or a separate package for each. Saved settings are kept.

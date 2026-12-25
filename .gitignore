@@ -4,6 +4,7 @@ dist/
 # Reference material that no script reads.
 scenes/ocean/source/
 scenes/cave/cave.png
+scenes/beach/beach.png
 # Bundled by build/page.cjs.
 scenes/*/src/main.js
 scenes/*/src/room.js

@@ -1,0 +1,233 @@
+import {
+  WebGLRenderer,WebGLRenderTarget,Scene,Mesh,Camera,PlaneGeometry,BufferGeometry,BufferAttribute,RawShaderMaterial,GLSL3,
+  FloatType,HalfFloatType,UnsignedByteType,RedFormat,RGBAFormat,NearestFilter,LinearFilter,LinearMipmapLinearFilter,
+  RepeatWrapping,ClampToEdgeWrapping,DataTexture,DataUtils,TextureLoader,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,
+  SrcAlphaFactor,DoubleSide,Vector2,Vector3,Vector4
+} from '../../../../libs/three/three.module.min.js'
+import {view,crop,palm,palmX,shore} from './layout.js'
+import {airflow,breeze,period,heading} from './wind.js'
+import {swellGLSL} from './waves.js'
+import {detail} from './detail.js'
+import {daylight,size as air} from './picture-air.js'
+import {blow} from './picture-wind.js'
+import {tank} from './picture-surf.js'
+import vertexShader from '../shaders/picture.screen.vert'
+import common from '../shaders/picture.common.glsl'
+import cloudCode from '../shaders/picture.clouds.glsl'
+import skyCode from '../shaders/picture.sky.frag'
+import veilCode from '../shaders/picture.veil.frag'
+import shoreCode from '../shaders/picture.shore.frag'
+import palmVertex from '../shaders/picture.palm.vert'
+import palmCode from '../shaders/picture.palm.frag'
+import waves from '../assets/picture/waves.webp'
+import foam from '../assets/picture/foam.webp'
+import clouds from '../assets/picture/clouds.webp'
+import cirrus from '../assets/picture/cirrus.webp'
+import moon from '../assets/picture/moon.webp'
+import sand from '../assets/picture/sand.webp'
+import leaves from '../assets/picture/palm.webp'
+import cover from '../assets/picture/palm-cover.webp'
+
+// curtains: rows of clouds, waves: sizes of wind waves and how many patterns cross in each,
+// steps: looks for the first wave on the way of a ray, sharp: most looks along a slanted pixel,
+// tank: cells of the surf
+const levels={
+  eco:{curtains:6,waves:4,cross:1,steps:6,sharp:2,tank:[128,104]},
+  high:{curtains:9,waves:5,cross:2,steps:8,sharp:4,tank:[176,144]},
+  ultra:{curtains:9,waves:5,cross:2,steps:11,sharp:8,tank:[200,168]}
+}
+// Identical across loads, mode changes and resets of the video driver.
+function noiseTexture(){
+  let seed=3961
+  const bytes=Uint8Array.from({length:256*256*4},()=>(seed=seed*16807%2147483647)>>>23)
+  const map=new DataTexture(bytes,256,256)
+  map.wrapS=map.wrapT=RepeatWrapping
+  map.minFilter=map.magFilter=LinearFilter
+  map.needsUpdate=true
+  return map
+}
+async function pictures(){
+  const loader=new TextureLoader()
+  const list={waveMap:waves,foamMap:foam,cloudMap:clouds,cirrusMap:cirrus,moonMap:moon,sandMap:sand,leafMap:leaves,coverMap:cover}
+  const maps=await Promise.all(Object.entries(list).map(async([name,url])=>{
+    const map=await loader.loadAsync(url),tiles=/wave|foam|cloud|cirrus/.test(name)
+    map.flipY=false
+    map.wrapS=map.wrapT=tiles?RepeatWrapping:ClampToEdgeWrapping
+    if(name==='coverMap'||name==='moonMap')map.format=RedFormat
+    return [name,{value:map}]
+  }))
+  return {...Object.fromEntries(maps),noiseMap:{value:noiseTexture()}}
+}
+// One net for each layer of the palm, from the back to the front: photo pixels and the number.
+function layers(){
+  const place=[],index=[]
+  const boxes=[[1880,250,2330,560],[2000,60,2340,520],[2230,0,2560,520],[2290,60,2700,520],[2300,190,2780,560],
+    [2300,330,2780,640],[2300,480,2780,860],[2180,480,2460,940],[1880,500,2340,890],[1880,420,2340,680]]
+  const nets=[[...boxes[7],7,9,9],[1760,0,2740,1216,10,18,24],...[2,1,3,0,4,9,5,8,6].map(k=>[...boxes[k],k,9,9])]
+  for(const [left,top,right,bottom,layer,columns,rows] of nets){
+    const first=place.length/3
+    for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
+      place.push(left+(right-left)*i/columns,top+(bottom-top)*j/rows,layer)
+      if(i&&j){const a=first+j*(columns+1)+i,b=a-columns-1;index.push(b-1,b,a-1,b,a,a-1)}
+    }
+  }
+  const net=new BufferGeometry()
+  net.setAttribute('place',new BufferAttribute(new Float32Array(place),3))
+  net.setIndex(index)
+  return net
+}
+
+async function* build(canvas,settings,{hour,moment,progress}){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'})
+  if(!gl||!gl.getExtension('EXT_color_buffer_float'))return null
+  const renderer=new WebGLRenderer({canvas,context:gl})
+  renderer.autoClear=false
+  renderer.debug.onShaderError=(gl,program,...stages)=>{
+    throw new Error([gl.getProgramInfoLog(program),...stages.map(stage=>gl.getShaderInfoLog(stage))].join('\n'))
+  }
+  const maps=await pictures()
+  yield progress(.5)
+
+  // The sky as numbers: half floats, because a video card may not smooth whole ones.
+  const table=new Float32Array(air.width*air.height*3*4),short=new Uint16Array(table.length)
+  const airMap=new DataTexture(short,air.width,air.height*3,RGBAFormat,HalfFloatType)
+  airMap.minFilter=airMap.magFilter=LinearFilter
+  const veil=new WebGLRenderTarget(1,1,{type:UnsignedByteType,minFilter:NearestFilter,magFilter:NearestFilter,depthBuffer:false})
+  const shade=new WebGLRenderTarget(480,608,{format:RedFormat,generateMipmaps:true,minFilter:LinearMipmapLinearFilter,depthBuffer:false})
+  const turns=new Float32Array(44),sway=[0,0],v3=()=>({value:new Vector3()})
+  const u={...maps,...shore.uniforms,...airflow.uniforms,airMap:{value:airMap},veilMap:{value:veil.texture},shadeMap:{value:shade.texture},
+    crop:{value:new Vector4()},canvas:{value:new Vector2()},clock:{value:0},bright:{value:1},dark:{value:0},
+    toLamp:v3(),toSun:v3(),toMoon:v3(),lamp:v3(),lampAloft:v3(),sky:v3(),low:v3(),starlight:v3(),disc:{value:new Vector2()},night:{value:new Vector2()},
+    cloudTime:{value:new Vector4()},strength:{value:new Vector4()},palmPlace:v3(),turns:{value:turns},sway:{value:new Vector2()}}
+  const surf=tank(renderer,u)
+  const world=[shore.glsl,airflow.glsl,swellGLSL].join('\n')
+  const make=(fragmentShader,rest)=>new RawShaderMaterial({glslVersion:GLSL3,vertexShader,fragmentShader,uniforms:u,depthTest:false,depthWrite:false,...rest})
+  const over={side:DoubleSide,blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor}
+  const looks={
+    veil:make(common+cloudCode+veilCode),
+    sky:make(common+cloudCode+skyCode),
+    // The row of the horizon is shared between sky and sea.
+    shore:make(common+world+shoreCode,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor}),
+    shade:make(common+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex}),
+    palm:make(common+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex})
+  }
+  const camera=new Camera(),scene=new Scene(),screen=new PlaneGeometry(2,2),net=layers(),mesh=new Mesh(screen,looks.sky)
+  mesh.frustumCulled=false
+  scene.add(mesh)
+  function paint(material,target=null,shape=screen){
+    mesh.material=material
+    mesh.geometry=shape
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+  }
+
+  const frame=crop(16,9)
+  // blown: seconds of wind so far. They are counted, so that another setting of the wind does not
+  // move the clouds at once.
+  let time=moment,blown=settings.wind*moment,quality,lit,played
+  // What the water of the last seconds depends on.
+  const cause=()=>[settings.wind,settings.waves,shore.uniforms.trunkX.value].join()
+  // The light of an hour takes the processor some milliseconds, so it goes in steps of a quarter of
+  // a minute: the eye cannot see them.
+  function shine(moment){
+    const hour=Math.round(moment*240)/240
+    if(lit&&lit.hour===hour&&lit.left===frame.left&&lit.width===frame.width)return
+    lit={hour,...frame}
+    const {now,...light}=daylight(hour,frame,table)
+    for(let i=0;i<table.length;i++)short[i]=DataUtils.toHalfFloat(Math.min(60000,table[i]))
+    airMap.needsUpdate=true
+    u.toLamp.value.set(...now.lamp.to)
+    u.toSun.value.set(...now.sun.to)
+    u.toMoon.value.set(...now.moon.to)
+    u.lamp.value.set(...light.lamp)
+    u.lampAloft.value.set(...light.cloudLamp)
+    u.sky.value.set(...light.sky)
+    u.low.value.set(...light.low)
+    u.starlight.value.set(...light.stars)
+    u.disc.value.set(now.solar?now.sun.power:0,now.moon.power)
+    u.night.value.x=u.dark.value=now.night
+  }
+  const api={gl,renderer,scale:1,
+    get time(){return time},
+    step(dt){time+=dt;blown+=settings.wind*dt;breathe();surf.follow(time)},
+    seek(t){
+      const near=t>=time&&t-time<1.5&&played===cause()
+      time=t
+      blown=settings.wind*t
+      breathe()
+      if(near)surf.follow(t);else surf.seek(t)
+      played=cause()
+    },
+    resize(width,height){
+      if(quality!==settings.quality){
+        quality=settings.quality
+        const {curtains,waves,cross,steps,sharp,tank:cells}=levels[quality]
+        const defines={CURTAINS:curtains,WAVES:waves,CROSS:cross,STEPS:steps,AIR_W:air.width,AIR_H:air.height,SEAM:surf.seam.toFixed(2),SHORE:surf.shore.toFixed(2),SWELL:surf.swell.toFixed(3)}
+        for(const [name,look] of Object.entries(looks)){
+          look.defines=name==='shade'?{...defines,SHADE:''}:defines
+          look.needsUpdate=true
+        }
+        for(const {value:map} of [maps.waveMap,maps.foamMap,maps.sandMap]){map.anisotropy=sharp;map.needsUpdate=true}
+        surf.refine(cells)
+        breathe()
+        surf.seek(time)
+      }
+      const ratio=Math.min(devicePixelRatio||1,2)
+      const scale=ratio*Math.min(1,Math.sqrt(detail[quality].pixels/(width*height*ratio*ratio)))*api.scale
+      const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
+      if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
+      Object.assign(frame,crop(width,height))
+      u.crop.value.set(frame.left,frame.top,frame.width,frame.height)
+      u.canvas.value.set(w,h)
+      const x=palmX(frame)
+      if(shore.uniforms.trunkX.value!==x){
+        shore.uniforms.trunkX.value=x
+        surf.ground()
+      }
+      u.palmPlace.value.set(x,(x-palm.x)*view.focal/-palm.z,1)
+    },
+    draw(hour){
+      shine(hour)
+      breathe()
+      u.clock.value=time%period
+      u.bright.value=settings.light
+      const calm=Math.min(1,settings.wind*2)
+      u.night.value.y=calm
+      // Clouds go with the wind of their height. Their pattern returns after 64 km.
+      const way=13*blown,row=4300,toward=way*heading[1],aside=way*heading[0]
+      u.cloudTime.value.set(Math.floor(toward/row)%4096,toward%row,-aside%64000,blown%60000)
+      u.strength.value.set(settings.wind,settings.waves,-aside%37700,toward%37700)
+      blow(turns,sway)
+      u.sway.value.set(...sway)
+      surf.show()
+      paint(looks.veil,veil)
+      renderer.setRenderTarget(shade)
+      renderer.clear()
+      paint(looks.shade,shade,net)
+      const {width:w,height:h}=canvas,sky=(view.horizon/view.height-frame.top)/frame.height
+      const line=Math.round(h*(1-sky)),both=2
+      // Each half of the picture has its own shader and is not touched by the other.
+      renderer.setRenderTarget(null)
+      renderer.setScissorTest(true)
+      renderer.setScissor(0,Math.max(0,line-both),w,h)
+      paint(looks.sky)
+      renderer.setScissor(0,0,w,Math.min(h,line+both))
+      paint(looks.shore)
+      renderer.setScissorTest(false)
+      paint(looks.palm,null,net)
+    },
+    dispose(){
+      surf.dispose()
+      for(const map of Object.values(maps))map.value.dispose()
+      for(const one of [airMap,veil,shade,screen,net,...Object.values(looks)])one.dispose()
+      renderer.dispose()
+    }}
+  // The one wind of the scene, see wind.js.
+  function breathe(){breeze.value.set(settings.wind,time%period,settings.waves,0)}
+  api.resize(innerWidth,innerHeight)
+  yield progress(.75)
+  shine(hour())
+  yield progress(1)
+  return api
+}
+globalThis.beachVersions={...globalThis.beachVersions,'2.5d':build}
