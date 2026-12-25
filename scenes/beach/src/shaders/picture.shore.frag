@@ -163,7 +163,9 @@ vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
   vec3 n=normalize(vec3(-slope.x,1.,slope.y-.085));
   float open=1.-.55*exp(-dot((p.xz-vec2(palmPlace.x,-9.3))*vec2(1.2,1.5),(p.xz-vec2(palmPlace.x,-9.3))*vec2(1.2,1.5))*1.6)*palmPlace.z;
   // Sand is rough: even low light brings out half of its brightness.
-  float face=max(0.,dot(n,toLamp));
+  // A low lamp behind the viewer reaches the upper beach, which is flatter, before the slope to the sea.
+  float fall=toLamp.z>0.?.085*(1.-exp(.185*min(0.,q.y-shoreline(q.x)))):0.;
+  float face=max(0.,dot(n+vec3(0.,0.,fall),toLamp));
   vec3 c=albedo*(lamp*shade*face*(1.+.35*(1.-face))+lit(n)*open);
   if(wet>0.){
     // Water between the grains mirrors the sky, smooth as long as a film stands on it.
@@ -223,7 +225,8 @@ void main(){
   vec3 p=vec3(q.x,height,-s);
   vec2 foot=vec2(s,s*s/eyeHeight)*grain/1836.;
   float shade=cloudLight(q)*veil(),floor_=bed(p.xz);
-  if(s<16.)shade*=palmLight(p);
+  // A lamp behind the viewer throws the shadow far out over the water.
+  if(s<16.||toLamp.z>0.&&s<140.)shade*=palmLight(p);
 
   // Wind and swell at the place.
   float inTank=1.-smoothstep(seam-5.,seam,s);

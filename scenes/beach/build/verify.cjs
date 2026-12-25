@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {defaults} = require('../src/modules/settings.js');
 const {heavens} = require('../src/modules/heavens.js');
-const {view} = require('../src/modules/layout.js');
+const {view, crop} = require('../src/modules/layout.js');
 
 const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality String ultra', 'fps Double 30',
@@ -16,7 +16,24 @@ const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality Str
 // Where a body stands in the picture, in shares of its size.
 const place = ([x, y, z]) => [.5 - x / z * view.focal / view.width, (view.horizon + y / z * view.focal) / view.height];
 
+// The sun goes round on one circle and never turns back. It sets over the sea in the picture and
+// rises on the opposite side, over the land, on a screen of any shape.
+function checkSun() {
+  const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+  const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+  for (const [width, height] of [[16, 9], [9, 16], [32, 9]]) {
+    const frame = crop(width, height), at = hour => heavens(hour, frame).sun.to, set = at(18), axis = cross(at(12), set);
+    const [x] = place(set), text = `Sun on ${width}:${height}`;
+    assert.ok(set[2] < 0 && x > frame.left && x < frame.left + frame.width && dot(at(6), set) < -.9999, text + ': rise and set');
+    for (let hour = 0; hour < 24; hour += .25) {
+      const now = at(hour), next = at((hour + .25) % 24);
+      assert.ok(Math.abs(dot(now, axis)) < 1e-6 && dot(cross(now, next), axis) > 0 && dot(now, next) > Math.cos(5 * Math.PI / 180), `${text} at ${hour}`);
+    }
+  }
+}
+
 async function check({browser, url, out, json}) {
+  checkSun();
   const menu = json('LivelyProperties.json');
   assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'wind', 'waves', 'light', 'quality',
     'load', 'resolution', 'edges', 'water', 'fps', 'paused']);
@@ -64,8 +81,10 @@ async function check({browser, url, out, json}) {
     const text = mode + ' ' + JSON.stringify(hours);
     assert.ok(hours[12] > 80 && hours[12] < 190 && hours[0] > 4 && hours[0] < hours[12] * .45, 'Light by the hour: ' + text);
     // The lamp changes from the sun to the moon while both are down: nobody may see it.
-    const [change] = await look([whole], {...at, hour: 18.585}, {...at, hour: 18.61});
-    assert.ok(change < 1.5, `${mode}: light jumps between sun and moon: ${change}`);
+    for (const [before, after] of [[5.39, 5.415], [18.585, 18.61]]) {
+      const [change] = await look([whole], {...at, hour: before}, {...at, hour: after});
+      assert.ok(change < 1.5, `${mode}: light jumps between sun and moon at ${after}: ${change}`);
+    }
 
     // The disc and its path on the water stand in one line, brighter than their surroundings.
     for (const hour of [17, 22, 0]) {

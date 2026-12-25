@@ -75,6 +75,8 @@ done
   keeps its saved settings.
 - Settings that lower the load on the graphics card in the 3D versions: overall load,
   resolution, edges, water, haze and light beams, shadows, light on still objects.
+- Beach: the sun goes round on a true circle. It rises over the land behind the viewer and
+  sets over the sea, instead of turning back at noon.
 
 * Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.1.0-1
 - New scene: Beach, with a 3D and a light 2.5D version.

@@ -9,6 +9,10 @@ float sandMirror(vec3 n,vec3 h,float variance){
 void main(){
   vec2 q=place.xz,uv=sandUV(q),dx=dFdx(q),dy=dFdy(q);
   float share=sandShare(uv),r=ground.z;
+#ifdef SHADOW_OF_THINGS
+  // On water it would lie like a strip of sand, and ground that the lamp does not reach has no shadows.
+  if(surfAt(q).w>.004||dot(vec3(-ground.x,1.,-ground.y),toLamp)<.01)discard;
+#endif
   // Under so much water only the floor that the water draws itself is seen.
   if(r>-1.5&&surfAt(q).w>.08){gl_FragColor=vec4(0.,0.,0.,1.);return;}
   vec4 map=mix(vec4(0.,0.,0.,1.),texture2D(sandMap,uv),share);

@@ -31,10 +31,13 @@ void main(){
   green.g=mix(green.g,max(leaf.g,leaf.r*.62),.6);
   vec3 albedo=mix(green*vec3(.95,1.32,1.75),leaf*vec3(1.25,1.38,1.55),wood);
   vec3 d=look(framePlace());
-  float ahead=max(0.,dot(d,toLamp)),shade=veil(),up=max(0.,toLamp.y);
+  float ahead=max(0.,dot(d,toLamp)),shade=veil(),up=max(0.,toLamp.y),front=max(0.,toLamp.z);
   float inner=smoothstep(40.,330.,far);
   vec3 light=sky*(.85+.4*inner)+low*.32;
-  light+=lamp*shade*mix(.05+.80*up*inner,.05+.42*up,wood);
+  // The lamp behind the viewer lights the side that is seen. The warm light of the photo is still in
+  // the bark: there it would turn red.
+  albedo=mix(albedo,dot(albedo,vec3(.2126,.7152,.0722))*vec3(1.22,.98,.74),.65*wood*front);
+  light+=lamp*shade*mix(.05+(.80*up+.42*front)*inner,.05+.42*up+.5*front,wood);
   vec3 c=albedo*light;
   // Blades let the sun through: against the light they glow yellow-green.
   float edge=1.-textureLod(coverMap,vec2(uv.x,min(uv.y,.99)*(1216./2128.)),2.5).r;
