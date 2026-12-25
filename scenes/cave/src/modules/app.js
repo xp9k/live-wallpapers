@@ -90,7 +90,8 @@ function change(){
   const next=canvas.cloneNode(false)
   canvas.replaceWith(next)
   canvas=next
-  watch()
+  for(const off of watched)off()
+  watched=watch()
   start()
 }
 function fail(error){
@@ -108,8 +109,20 @@ function fit(){
   room.resize(innerWidth,innerHeight)
   paint()
 }
+// The time between two pictures of the display: no higher rate can reach the eye. Single pictures
+// come some milliseconds early or late, so it is the lower quarter of thirty in a row that counts.
+let beat=1000,heard=0,gaps=[]
+function hear(now){
+  if(heard&&now>heard)gaps.push(now-heard)
+  heard=now
+  if(gaps.length<30)return
+  beat=Math.min(beat,gaps.sort((a,b)=>a-b)[7])
+  gaps=[]
+}
+const visible=()=>Math.min(rate(),1000/beat)
 function tick(now){
   handle=requestAnimationFrame(tick)
+  hear(now)
   // A quarter of a 60 Hz interval absorbs the jitter of the display clock.
   if(now<due-4)return
   due+=1000/rate()
@@ -133,8 +146,8 @@ function finish(){
 // The resolution follows the frames that really reach the screen. Every two seconds they are
 // counted; only when some are missing, or a lowered resolution could return, a few are timed.
 function doubtful(now){
-  const real=mark?(frames-mark.frames)*1000/(now-mark.now):rate()
-  slow=real<rate()*.93
+  const real=mark?(frames-mark.frames)*1000/(now-mark.now):visible()
+  slow=real<visible()*.93
   mark={now,frames}
   probe=now+2000
   return slow||room.scale<1&&now>scaled+patience
@@ -144,7 +157,7 @@ function doubtful(now){
 function judge(cost,now){
   probe=now+60
   if(samples.push(cost)<7)return
-  const load=samples.sort((a,b)=>a-b)[3]*rate()/1000
+  const load=samples.sort((a,b)=>a-b)[3]*visible()/1000
   let scale=room.scale
   if(slow&&load>.85){
     scale=Math.max(.5,scale*.85)
@@ -179,10 +192,12 @@ function fullscreen(){
   // The host of the wallpaper may forbid it.
   (document.fullscreenElement?document.exitFullscreen():page.requestFullscreen()).catch(()=>{})
 }
-const undo=[]
+const undo=new Set()
 function on(target,type,run){
+  const off=()=>{target.removeEventListener(type,run);undo.delete(off)}
   target.addEventListener(type,run)
-  undo.push(()=>target.removeEventListener(type,run))
+  undo.add(off)
+  return off
 }
 function destroy(){
   mode=null
@@ -217,19 +232,25 @@ on(window,'keydown',event=>{
   if(event.code==='KeyF'){event.preventDefault();fullscreen()}
 })
 function watch(){
-  const own=canvas
-  on(own,'dblclick',fullscreen)
-  // A new driver, sleep or a crash of the video card takes everything on the card away.
-  // The scene is built again at the same moment.
-  on(own,'webglcontextlost',event=>{
-    if(own!==canvas)return
-    event.preventDefault()
-    moment=room?.time??moment
-    close()
-  })
-  on(own,'webglcontextrestored',()=>own===canvas&&start())
+  return [
+    on(canvas,'dblclick',fullscreen),
+    // A new driver, sleep or a crash of the video card takes everything on the card away.
+    // The scene is built again at the same moment.
+    on(canvas,'webglcontextlost',event=>{
+      event.preventDefault()
+      moment=room?.time??moment
+      close()
+    }),
+    on(canvas,'webglcontextrestored',start)
+  ]
 }
-watch()
+let watched=watch()
 // A paused picture still follows the clock once a minute.
 const clock=setInterval(()=>{if(settings.timeMode==='auto'&&!running()&&!document.hidden)guard(paint)},60000)
+// The display is heard before the scene keeps the video card busy.
+let early=31
+requestAnimationFrame(function listen(now){
+  hear(now)
+  if(--early)requestAnimationFrame(listen)
+})
 start()

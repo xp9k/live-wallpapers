@@ -70,9 +70,9 @@ async function layers(url,colour,anisotropy){
 // The rock. What the eye sees takes its large colours from the reference picture without its
 // light; close detail, everything unseen and every steep side comes from four tiled materials:
 // 0 limestone, 1 flowstone, 2 trodden soil with stones, 3 moss.
-let made
+const made=new WeakMap()
 export function rock(world){
-  return made??=(async()=>{
+  if(!made.has(world))made.set(world,(async()=>{
     const sharp=Math.min(8,world.renderer.capabilities.getMaxAnisotropy())
     const [rockColour,rockKind,rockRelief,tileMap,slopeMap]=await Promise.all([world.texture(colourUrl),world.texture(kindUrl,{color:false}),
       world.texture(reliefUrl,{color:false}),layers(tilesUrl,true,sharp),layers(slopesUrl,false,sharp)])
@@ -187,5 +187,6 @@ float swelling(vec3 p){
   n=normalize(n-(rockSlope-n*dot(n,rockSlope)));
   normal=normalize((viewMatrix*vec4(n,0.)).xyz);
 }`}})
-  })()
+  })())
+  return made.get(world)
 }
