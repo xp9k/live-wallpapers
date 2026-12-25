@@ -9,7 +9,7 @@ const float curtains=4300.;
 float core,over;
 float heap(vec2 at,float id,float lod,bool fine){
   float w=textureLod(cloudMap,vec2(at.x/64000.,fract(id*.3819)),2.2).b;
-  float tall=smoothstep(.50,.93,w)*(.55+.45*fract(id*.7549));
+  float tall=smoothstep(cloudCover.x,cloudCover.x+.43,w)*(.55+.45*fract(id*.7549))*cloudCover.y;
   if(tall<=0.)return 0.;
   vec2 uv=vec2(at.x/3200.+fract(id*.569),-at.y/2700.+fract(id*.231)+cloudTime.w*.00030);
   float body=textureLod(cloudMap,uv,max(lod+.6,4.2)).r-.5,high=smoothstep(-20.,260.,at.y);
@@ -63,5 +63,5 @@ float cirrus(vec3 d){
   vec2 q=vec2(d.x,-d.z)/length(d.xz)*s;
   q.x+=cloudTime.z*1.4;
   float a=texture(cirrusMap,q/vec2(89600.,150000.)+vec2(.13,.2)).r,b=texture(cirrusMap,q.yx/vec2(120000.,44800.)+vec2(.61,.37)).r;
-  return (a*.75+b*.4)*smoothstep(.012,.09,up);
+  return max(0.,a*.75+b*.4+cloudCover.z)*cloudCover.w*smoothstep(.012,.09,up);
 }

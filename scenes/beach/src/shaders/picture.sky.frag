@@ -18,8 +18,9 @@ vec3 moonFace(vec3 d,float pixel,inout float open){
   float in_=(1.-smoothstep(1.-edge,1.+edge,r));
   if(in_<=0.)return vec3(0.);
   open*=1.-in_;
-  // The full moon is as bright at its rim as in the middle.
-  return in_*vec3(1.,.97,.9)*pow(texture(moonMap,q*.5+.5,-.5).r,1.7)*2.3*disc.y;
+  // The full moon is as bright at its rim as in the middle. Of the other phases one sees the lit part.
+  vec3 facing=-q.x*right-q.y*top-sqrt(max(0.,1.-r*r))*toMoon;
+  return smoothstep(-.06,.2,dot(facing,moonLit))*in_*vec3(1.,.97,.9)*pow(texture(moonMap,q*.5+.5,-.5).r,1.7)*2.3*disc.y;
 }
 void main(){
   vec2 px=framePlace();

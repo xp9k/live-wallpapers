@@ -8,7 +8,9 @@ uniform vec2 canvas;         // size of the screen in pixels
 uniform float clock,bright;  // time, brightness from the settings
 uniform vec3 toLamp,toSun,toMoon;             // unit vectors, Y up, the sea towards -Z
 uniform vec3 lamp,lampAloft,sky,low,starlight; // radiance of a white sheet: lamp here and at the clouds, whole and low sky
-uniform vec2 disc;                            // power of sun and moon
+uniform vec4 cloudCover;                      // from which number of the map on there is a cloud, how tall it is, share of the ice clouds, their thickness
+uniform vec3 moonLit;                         // unit vector from the moon to the sun
+uniform vec2 disc;                            // power of the sun, how clear the moon is
 uniform float dark;                           // how much the eye has given up colours, 0..1
 uniform sampler2D airMap,noiseMap,cloudMap,veilMap;
 const float PI=3.14159265;

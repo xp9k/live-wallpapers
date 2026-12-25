@@ -66,7 +66,7 @@ float cloudLight(vec2 q){
   if(toLamp.y<.09)return 1.;
   vec2 p=vec2(q.x,q.y)+vec2(toLamp.x,-toLamp.z)/toLamp.y*900.+strength.zw;
   float a=textureLod(cloudMap,p/2900.,4.6).b*.62+textureLod(cloudMap,p.yx/1300.+.3,3.4).b*.38;
-  float shade=smoothstep(.54,.70,a)*smoothstep(.09,.24,toLamp.y);
+  float shade=smoothstep(.54,.70,a+.6*(.5-cloudCover.x))*smoothstep(.09,.24,toLamp.y);
   return 1.-shade*mix(.38,.68,smoothstep(30.,140.,q.y));
 }
 // The shadow of the palm: its own picture, turned to face the lamp and thrown on the ground.

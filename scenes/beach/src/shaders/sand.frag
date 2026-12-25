@@ -52,12 +52,12 @@ void main(){
   vec3 sky=skyLight(n)*open;
   // Hollows are lit by their own warm walls as well.
   vec3 c=s.albedo*(lampHere*lit+sky+s.albedo*(1.-s.open)*(lampHere*.35+sky*.6));
-  vec3 h=normalize(toLamp+v);
+  vec3 h=normalize(lampSeen()+v),mirrored=lampHere*lampPart();
   // Here and there the face of a grain mirrors the lamp.
   vec2 cell=floor(q/.006);
   vec3 roll=fract(sin(vec3(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3)),dot(cell,vec2(419.2,371.9))))*43758.5453);
   vec2 face=(roll.xy-.5)*2.4-(h.xz/h.y);
-  c+=lampHere*(1.-wet)*step(dot(face,face),.0006)*2.5*roll.z*min(1.,.0055/width);
+  c+=mirrored*(1.-wet)*step(dot(face,face),.0006)*2.5*roll.z*min(1.,.0055/width);
   // Water in the sand: a rough mirror, that a film of water makes smooth.
   float gloss=smoothstep(.3,.95,wet)*mix(.22,1.,smoothstep(.1,.7,surf.w));
   if(gloss>0.){
@@ -73,7 +73,7 @@ void main(){
     float fh=.02+.98*pow(1.-clamp(dot(h,v),0.,1.),5.),low=max(.02,dot(m,toLamp));
     // Facets hide one another at low light.
     float seen=1./(1.+1.2*dull*(1./mv+1./low));
-    c+=lampHere*3.14159*fh*gloss*sandMirror(m,h,variance+.0006)*seen/(4.*mv);
+    c+=mirrored*3.14159*fh*gloss*sandMirror(m,h,variance+.0006)*seen/(4.*mv);
   }
   // Bubbles that the water has left behind burst as it drains.
   foam.x*=smoothstep(.12,.75,surf.w+.35*grain.z-map.x*4.);

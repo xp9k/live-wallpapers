@@ -4,38 +4,51 @@
 // pauses, resize, a lost video card), the switch between them and a computer without WebGL 2.
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const {defaults} = require('../src/modules/settings.js');
+const {defaults, choices, moons} = require('../src/modules/settings.js');
 const {heavens} = require('../src/modules/heavens.js');
 const {view, crop} = require('../src/modules/layout.js');
 
 const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality String ultra', 'fps Double 30',
   'timeMode String auto', 'hour Double 17', 'mode String 3d', 'load String free', 'resolution String full',
-  'edges String smooth', 'water String full',
+  'edges String smooth', 'water String full', 'sunrise Double 175', 'moon String half', 'clouds String some',
   'paused Bool false', 'autoPause Bool true'];
 // Where a body stands in the picture, in shares of its size.
 const place = ([x, y, z]) => [.5 - x / z * view.focal / view.width, (view.horizon + y / z * view.focal) / view.height];
 
-// The sun goes round on one circle and never turns back. It sets over the sea in the picture and
-// rises on the opposite side, over the land, on a screen of any shape.
-function checkSun() {
+// The sun goes round on one circle and never turns back. It rises where the user wants it and sets on
+// the opposite side: at first over the sea in the picture, on a screen of any shape. The moon goes the
+// same way behind it, by its phase, and nothing else in the sky depends on the direction.
+function checkSky() {
   const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
   const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+  const [x, y] = place(heavens(18).sun.to);
   for (const [width, height] of [[16, 9], [9, 16], [32, 9]]) {
-    const frame = crop(width, height), at = hour => heavens(hour, frame).sun.to, set = at(18), axis = cross(at(12), set);
-    const [x] = place(set), text = `Sun on ${width}:${height}`;
-    assert.ok(set[2] < 0 && x > frame.left && x < frame.left + frame.width && dot(at(6), set) < -.9999, text + ': rise and set');
+    const frame = crop(width, height);
+    assert.ok(x > frame.left + .02 && x < frame.left + frame.width - .02 && Math.abs(y - view.horizon / view.height) < .01, `Sunset on ${width}:${height}`);
+  }
+  for (let sunrise = 0; sunrise <= 360; sunrise += 40) {
+    const at = (hour, moon = 'half') => heavens(hour, {sunrise, moon}), rise = at(6).sun.to, turn = sunrise * Math.PI / 180;
+    const axis = cross(at(12).sun.to, at(18).sun.to), text = 'Sunrise at ' + sunrise;
+    assert.ok(dot(rise, [Math.sin(turn), 0, -Math.cos(turn)]) > .9999 && dot(rise, at(18).sun.to) < -.9999, text);
     for (let hour = 0; hour < 24; hour += .25) {
-      const now = at(hour), next = at((hour + .25) % 24);
-      assert.ok(Math.abs(dot(now, axis)) < 1e-6 && dot(cross(now, next), axis) > 0 && dot(now, next) > Math.cos(5 * Math.PI / 180), `${text} at ${hour}`);
+      const {sun, stars, lamp, moon} = at(hour), next = at((hour + .25) % 24).sun;
+      assert.ok(Math.abs(dot(sun.to, axis)) < 1e-6 && dot(cross(sun.to, next.to), axis) > 0 && dot(sun.to, next.to) > Math.cos(5 * Math.PI / 180), `${text}, ${hour}`);
+      assert.ok(Math.abs(dot(stars[0], stars[1])) < 1e-6 && Math.abs(dot(stars[2], axis) - 1) < 1e-6 && Math.abs(sun.height - heavens(hour).sun.height) < 1e-9, `${text}, ${hour}: stars`);
+      assert.ok(lamp === sun || sun.power === 0 && (sun.height < -7 || moon.power < 1), `${text}, ${hour}: lamp`);
+      for (const [phase, behind] of Object.entries(moons)) {
+        const {moon} = at(hour, phase);
+        assert.ok(dot(moon.to, at((hour + 24 - behind) % 24).sun.to) > .999999 && Math.abs(dot(moon.to, moon.lit) - Math.cos(behind * Math.PI / 12)) < 1e-6
+          && (moon.height > -.4 && behind || !moon.seen) && moon.power <= moon.seen + 1e-9, `${text}, ${hour}, ${phase} moon`);
+      }
     }
   }
 }
 
 async function check({browser, url, out, json}) {
-  checkSun();
+  checkSky();
   const menu = json('LivelyProperties.json');
-  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'wind', 'waves', 'light', 'quality',
+  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'sunrise', 'moon', 'clouds', 'wind', 'waves', 'light', 'quality',
     'load', 'resolution', 'edges', 'water', 'fps', 'paused']);
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const errors = [], requests = [];
@@ -86,13 +99,23 @@ async function check({browser, url, out, json}) {
       assert.ok(change < 1.5, `${mode}: light jumps between sun and moon at ${after}: ${change}`);
     }
 
+    // The water mirrors the sun no longer than it is seen: at 18:20 it has just set.
+    const [middle] = place(heavens(18.333).sun.to), column = x => [x - .005, .35, .01, .2];
+    const [under, ...beside] = await look([0, -.05, .05].map(way => column(middle + way)), {...at, hour: 18.333});
+    assert.ok(under - (beside[0] + beside[1]) / 2 < 4, `${mode}: the sun shines on the water after it has set: ${[under, ...beside]}`);
+
     // The disc and its path on the water stand in one line, brighter than their surroundings.
-    for (const hour of [17, 22, 0]) {
-      const {lamp} = heavens(hour), [x, y] = place(lamp.to);
+    for (const [hour, sky_] of [[17], [22.5], [20, {moon: 'full', sunrise: 0}], [6.8, {sunrise: 0}]]) {
+      const chosen = {...normal, clouds: 'none', ...sky_}, [x, y] = place(heavens(hour, chosen).lamp.to);
       const parts = [[y - .008, .016], [.36, .16]].flatMap(([top, height]) => [[x - .008, top, .016, height], [x - .17, top, .016, height]]);
-      const [disc, sky, path_, sea] = await look(parts, {...at, hour});
+      const [disc, sky, path_, sea] = await look(parts, {...at, ...chosen, mode, hour});
       assert.ok(disc > sky + 25 && path_ > sea + 8, `${mode}, sun or moon at ${hour}: ${[disc, sky, path_, sea]}`);
     }
+
+    // The more clouds, the whiter the sky at noon.
+    const cover = [];
+    for (const clouds of choices.clouds) cover.push((await look([[0, 0, .6, .33]], {...at, hour: 12, clouds}))[0]);
+    assert.ok(cover.every((white, k) => !k || white > cover[k - 1] + 1), `${mode}, amount of clouds: ${cover}`);
 
     // Wind moves the palm, waves the shore. Without both everything stands still.
     const palm = [.72, .03, .27, .3], surf = [.05, .55, .6, .17], sand = [.03, .9, .3, .09];
@@ -188,16 +211,16 @@ async function check({browser, url, out, json}) {
   now = await stats();
   assert.deepEqual(now.settings, defaults, 'The Lively menu starts with the defaults of the scene');
   assert.equal(now.paused, false);
-  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, load: 2, resolution: 1, edges: 1, water: 1, timeMode: 1, hours: 18, minutes: 30, fps: 24});
+  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, load: 2, resolution: 1, edges: 1, water: 1, sunrise: 90, moon: 4, clouds: 3, timeMode: 1, hours: 18, minutes: 30, fps: 24});
   now = await stats();
   assert.deepEqual(now.settings, {wind: .55, waves: 1.7, light: .9, quality: 'eco', timeMode: 'manual', hour: 18.5, fps: 24, mode: '3d',
-    load: 'low', resolution: 'medium', edges: 'plain', water: 'simple'});
+    load: 'low', resolution: 'medium', edges: 'plain', water: 'simple', sunrise: 90, moon: 'full', clouds: 'many'});
   assert.deepEqual([now.hour, now.paused], [18.5, true]);
   await lively({quality: 99, hours: null, minutes: null, hour: null, unknown: 10, toString: 1});
-  await configure({waves: -1, wind: 3, fps: 0, light: 'x', quality: 'invalid'});
+  await configure({waves: -1, wind: 3, fps: 0, light: 'x', quality: 'invalid', sunrise: 400, moon: 'x', clouds: 9});
   now = await stats();
-  assert.deepEqual([now.settings.waves, now.settings.wind, now.settings.fps, now.settings.light, now.settings.quality, now.hour],
-    [0, 2, 15, .9, 'eco', 18.5], 'Limits and wrong values');
+  assert.deepEqual([now.settings.waves, now.settings.wind, now.settings.fps, now.settings.light, now.settings.quality, now.settings.sunrise, now.settings.moon, now.settings.clouds, now.hour],
+    [0, 2, 15, .9, 'eco', 360, 'full', 'many', 18.5], 'Limits and wrong values');
   await configure({timeMode: 'cycle', hour: 17});
   await seek(35);
   assert.equal((await stats()).hour, 0, 'A day in two minutes');

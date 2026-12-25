@@ -69,7 +69,7 @@ void main(){
   sky=mix(open*.14+lampTint*vec3(.05,.052,.03),sky,mix(.25,1.,under));
 
   // The lamp in the slopes that mirror it to the eye (Cox and Munk).
-  vec3 middle=normalize(v+toLamp);
+  vec3 middle=normalize(v+lampSeen());
   vec2 off=-middle.xz/max(middle.y,1e-3)-slope,wide=rough+.000012;
   float chance=exp(-.5*dot(off*off,1./wide))/(2.*PI*sqrt(wide.x*wide.y));
   // Real waves have more steep slopes than the normal distribution: a high sun lives on them.
@@ -82,7 +82,7 @@ void main(){
   float low=max(toLamp.y,.004)/sqrt(max(1e-4,1.-toLamp.y*toLamp.y))/sigma;
   float hidden=1./(1.+max(0.,.39894*exp(-.5*low*low)/low-1./(1.+exp(1.702*low))));
   float y2=middle.y*middle.y;
-  vec3 glint=lampTint*min(PI*waterFresnel(dot(v,middle))*chance*hidden/(4.*max(cosine,.01)*y2*y2),90.)*shade;
+  vec3 glint=lampTint*min(PI*waterFresnel(dot(v,middle))*chance*hidden/(4.*max(cosine,.01)*y2*y2),90.)*shade*lampPart();
 
   // Under thick foam nothing of the water is seen.
   vec4 lace=share>0.?foamAt(q,width):vec4(0.);

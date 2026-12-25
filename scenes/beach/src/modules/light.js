@@ -6,10 +6,16 @@ import {heavens} from './heavens.js'
 //   lit surface = albedo * (lampTint * dot(n, toLamp) * cloudLight(p) * palmLight(p) + skyLight(n))
 export const lamp={
   uniforms:{toLamp:{value:new T.Vector3(0,1,0)},lampTint:{value:new T.Vector3(1,1,1)},
-    phase:{value:new T.Vector4(1,0,0,0)},toSun:{value:new T.Vector3()},toMoon:{value:new T.Vector3()}},
+    phase:{value:new T.Vector4(1,0,0,0)},toSun:{value:new T.Vector3()},toMoon:{value:new T.Vector3()},moonLit:{value:new T.Vector3()}},
   glsl:`
 uniform vec3 toLamp,lampTint,toSun,toMoon; // unit vectors; radiance of a white sheet that faces the lamp
+uniform vec3 moonLit;                      // unit vector from the moon to the sun
 uniform vec4 phase;                        // day, golden hour, twilight, night
+// What mirrors see of the lamp. Its light lingers a little after it has set, its disc does not: the
+// middle of the part above the horizon, and the size of this part, 0..1.
+const float lampRadius=.0056;
+vec3 lampSeen(){return normalize(vec3(toLamp.x,max(toLamp.y,.5*(toLamp.y+lampRadius)),toLamp.z));}
+float lampPart(){return smoothstep(-lampRadius,lampRadius,toLamp.y);}
 `}
 // The air, per metre at sea level, for red, green and blue: scattering of the molecules, of the
 // haze, and what ozone swallows. The shaders use the same numbers, see sky.air.glsl.
@@ -50,12 +56,13 @@ function expose(height){
 }
 export function lighting(){
   const now={}
-  function daytime(hour,frame){
-    Object.assign(now,heavens(hour,frame))
+  function daytime(hour,settings){
+    Object.assign(now,heavens(hour,settings))
     const u=lamp.uniforms
     u.toLamp.value.set(...now.lamp.to)
     u.toSun.value.set(...now.sun.to)
     u.toMoon.value.set(...now.moon.to)
+    u.moonLit.value.set(...now.moon.lit)
     u.phase.value.set(now.day,now.gold,now.twilight,now.night)
     now.exposure=expose(now.sun.height)
     const body=now.lamp,source=now.solar?air.sun:air.moon,gain=body.power*(now.solar?now.exposure:1)

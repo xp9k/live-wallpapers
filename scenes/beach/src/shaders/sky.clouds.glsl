@@ -2,6 +2,7 @@
 uniform sampler2D skyWeather;
 uniform highp sampler3D skyNoise,skyFine;
 uniform vec4 skyDrift;      // way of the clouds so far: x, rise of the billows, z
+uniform vec4 skyCover;      // metres that clouds are taller, how free the low lamp is, share of the sky with ice clouds, their thickness
 uniform vec3 skyLampHigh,skyLampLow,skyAbove,skyBelow; // light of the lamp at tops and bases, of the sky from above and from below
 const float BASE=760.,CEILING=2350.,EARTH=6360e3,DENSE=.075,TILE=TILE_SIZE;
 
@@ -15,7 +16,7 @@ float thinner(vec2 q){
   vec2 way=q/max(far,1.),to=normalize(toLamp.xz);
   float beside=dot(way,vec2(to.y,-to.x)),front=smoothstep(.2,.7,dot(way,to));
   return mix(-95.,25.+760.*(1.-smoothstep(3200.,11e3,far)),smoothstep(1500.,2400.,far))+130.*smoothstep(14e3,40e3,far)
-    +low*front*640.*exp(-beside*beside/.014)*smoothstep(1500.,6000.,far);
+    -skyCover.x+skyCover.y*low*front*640.*exp(-beside*beside/.014)*smoothstep(1500.,6000.,far);
 }
 // How deep a point lies in a cloud, metres, negative outside. more: the way that is surely free,
 // the width of the edge, and how much the point lies on a bulge (1) or in a crease (0). Young

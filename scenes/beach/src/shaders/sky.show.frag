@@ -4,13 +4,13 @@ layout(location=0) out vec4 result;
 uniform mat4 skyToWorld,skyFromWorld;
 uniform vec4 skyWindow;
 uniform sampler2D skyMoon;
-uniform vec4 skyTurn; // turn of the stars: cosine and sine, brightness of the stars, of the Milky Way
+uniform mat3 skyStars; // from the world to the dome of the stars
+uniform vec2 skyStarlight; // brightness of the stars, of the Milky Way
 vec2 reelPlace(vec3 way){vec4 q=skyFromWorld*vec4(way+cameraPosition,1.);return (q.xy/q.w-skyWindow.xy)/skyWindow.zw;}
 float chance(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 stars(vec3 d,float pixel){
-  // Stars turn around the pole, low over the sea.
-  d.xy=mat2(skyTurn.x,skyTurn.y,-skyTurn.y,skyTurn.x)*d.xy;
-  d.yz=mat2(.92,.39,-.39,.92)*d.yz;
+  // Stars go round about the same axis as sun and moon.
+  d=skyStars*d;
   vec3 a=abs(d),sum=vec3(0.);
   float side=a.x>a.y&&a.x>a.z?1.:a.y>a.z?2.:3.,big=max(a.x,max(a.y,a.z));
   vec2 uv=(side==1.?d.yz:side==2.?d.zx:d.xy)/big;
@@ -32,7 +32,7 @@ vec3 stars(vec3 d,float pixel){
   vec3 q=d*1.7;
   float lumps=texture(skyNoise,q*.31).a*.6+texture(skyNoise,q*.83).a*.4;
   float band=exp(-off*off/.028)*(.35+1.5*smoothstep(.38,.66,lumps))*(1.-.75*exp(-off*off/.0016)*smoothstep(.4,.6,texture(skyNoise,q*.55+.3).a));
-  return sum*skyTurn.z+band*vec3(.0065,.0072,.0088)*skyTurn.w;
+  return sum*skyStarlight.x+band*vec3(.0065,.0072,.0088)*skyStarlight.y;
 }
 void main(){
   vec4 p=skyToWorld*vec4(st*2.-1.,1.,1.);
@@ -43,7 +43,7 @@ void main(){
   vec3 left=lightAt(GROUND+.02,d.y);
   vec4 high=cirrus(d);
   vec3 behind=vec3(0.);
-  if(skyTurn.z>0.)behind+=stars(d,pixel)*left;
+  if(skyStarlight.x>0.)behind+=stars(d,pixel)*left;
   // The disc of the sun is a little larger than the real one, as a lens shows it.
   float toDisc=acos(clamp(dot(d,toSun),-1.,1.));
   if(toDisc<.02&&phase.w<.5){
@@ -52,17 +52,17 @@ void main(){
     behind+=sun*(58.*limb/max(.12,max(sun.r,sun.g)))*smoothstep(0.,.12,sun.r)*(1.-smoothstep(1.-pixel/.0056,1.+pixel/.0056,r));
   }
   float moonDisc=acos(clamp(dot(d,toMoon),-1.,1.)),size=.0098;
-  if(moonDisc<size+2.*pixel&&toMoon.y>-.02){
+  // The new moon stands before the sun and is not seen.
+  if(moonDisc<size+2.*pixel&&toMoon.y>-.02&&dot(toMoon,moonLit)<.9){
     vec3 across=normalize(cross(vec3(0.,1.,0.),toMoon)),up=cross(toMoon,across);
     vec2 v=vec2(dot(d,across),dot(d,up))/size;
     float r=length(v),edge=1.-smoothstep(1.-1.2*pixel/size,1.+.8*pixel/size,r);
-    vec3 n=vec3(v,sqrt(max(0.,1.-r*r)));
-    // A little before full: the rim on the left falls into shadow.
-    float lit=smoothstep(-.1,.4,dot(n,normalize(vec3(.3,.08,.95))));
+    // The sun lights the side that is turned to it: this makes the phase.
+    float lit=smoothstep(-.06,.2,dot(across*v.x+up*v.y-toMoon*sqrt(max(0.,1.-r*r)),moonLit));
     float tone=textureGrad(skyMoon,.5-vec2(v.x,v.y)*.497*vec2(-1.,1.),vec2(pixel/size*.5,0.),vec2(0.,pixel/size*.5)).r;
     vec3 moon=mix(vec3(1.,.9,.74),vec3(1.),smoothstep(.01,.12,d.y))*(tone*1.9*lit+.004)*max(.0,1.-phase.x*.55);
     behind=mix(behind,moon*(.35+.65*left),edge);
-    light*=1.-.25*edge*phase.w;
+    light*=1.-.25*edge*lit*phase.w;
   }
   light=(light+behind)*high.a+high.rgb;
   vec2 at=(st*2.-1.-skyWindow.xy)/skyWindow.zw;

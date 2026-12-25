@@ -10,7 +10,9 @@ import noise from '../shaders/sky.noise.frag'
 // negative within. The shaders lay billows from two volumes of noise on it.
 export const tile=40960
 const side=1024,cell=tile/side
-export function population(){
+// streets: how many rows of clouds, from none to a nearly covered sky. More of them leave the first
+// ones where they are.
+export function population(streets){
   let seed=77411
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const bell=()=>(random()+random()+random()-1.5)*.8165
@@ -43,7 +45,7 @@ export function population(){
   }
   // Clouds stand in groups, the groups in streets along the wind, with clear sky between them.
   // Small clouds are many, large ones few.
-  for(let street=0;street<19;street++){
+  for(let street=0;street<streets;street++){
     const sx=random()*tile,sz=random()*tile,groups=3+Math.floor(random()*4)
     for(let group=0;group<groups;group++){
       const on=(group-groups/2)*(2600+1500*random()),off=bell()*900,spread=500+1500*random(),rich=3+Math.floor(random()**1.5*16)
@@ -86,7 +88,7 @@ export function population(){
   const h=(i,j)=>height[(i&side-1)+(j&side-1)*side]
   for(let j=0,n=0;j<side;j++)for(let i=0;i<side;i++,n++){
     const slope=Math.hypot(h(i+1,j)-h(i-1,j),h(i,j+1)-h(i,j-1))/(2*cell)
-    data.set([height[n],1/Math.sqrt(1+slope*slope),size[n],(far[n]-deep[n])*cell*.92].map(toHalfFloat),n*4)
+    data.set([height[n],1/Math.sqrt(1+slope*slope),size[n],Math.min(6e4,(far[n]-deep[n])*cell*.92)].map(toHalfFloat),n*4)
   }
   const map=new T.DataTexture(data,side,side,T.RGBAFormat,T.HalfFloatType)
   map.wrapS=map.wrapT=T.RepeatWrapping

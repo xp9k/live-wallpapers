@@ -36,6 +36,8 @@ const levels={
   high:{curtains:9,waves:5,cross:2,steps:8,sharp:4,tank:[176,144]},
   ultra:{curtains:9,waves:5,cross:2,steps:11,sharp:8,tank:[200,168]}
 }
+// How much of the sky is covered, see cloudCover in picture.clouds.glsl.
+const covers={none:[2,0,0,0],few:[.6,.85,-.05,.8],some:[.5,1,0,1],many:[.4,1.05,.06,1.15],most:[.28,1.1,.14,1.3]}
 // Identical across loads, mode changes and resets of the video driver.
 function noiseTexture(){
   let seed=3961
@@ -97,8 +99,8 @@ async function* build(canvas,settings,{hour,moment,progress}){
   const turns=new Float32Array(44),sway=[0,0],v3=()=>({value:new Vector3()})
   const u={...maps,...shore.uniforms,...airflow.uniforms,airMap:{value:airMap},veilMap:{value:veil.texture},shadeMap:{value:shade.texture},
     crop:{value:new Vector4()},canvas:{value:new Vector2()},clock:{value:0},bright:{value:1},dark:{value:0},
-    toLamp:v3(),toSun:v3(),toMoon:v3(),lamp:v3(),lampAloft:v3(),sky:v3(),low:v3(),starlight:v3(),disc:{value:new Vector2()},night:{value:new Vector2()},
-    cloudTime:{value:new Vector4()},strength:{value:new Vector4()},palmPlace:v3(),turns:{value:turns},sway:{value:new Vector2()}}
+    toLamp:v3(),toSun:v3(),toMoon:v3(),moonLit:v3(),lamp:v3(),lampAloft:v3(),sky:v3(),low:v3(),starlight:v3(),disc:{value:new Vector2()},night:{value:new Vector2()},
+    cloudTime:{value:new Vector4()},cloudCover:{value:new Vector4()},strength:{value:new Vector4()},palmPlace:v3(),turns:{value:turns},sway:{value:new Vector2()}}
   const surf=tank(renderer,u)
   const world=[shore.glsl,airflow.glsl,swellGLSL].join('\n')
   const make=(fragmentShader,rest)=>new RawShaderMaterial({glslVersion:GLSL3,vertexShader,fragmentShader,uniforms:u,depthTest:false,depthWrite:false,...rest})
@@ -130,21 +132,22 @@ async function* build(canvas,settings,{hour,moment,progress}){
   // The light of an hour takes the processor some milliseconds, so it goes in steps of a quarter of
   // a minute: the eye cannot see them.
   function shine(moment){
-    const hour=Math.round(moment*240)/240
-    if(lit&&lit.hour===hour&&lit.left===frame.left&&lit.width===frame.width)return
-    lit={hour,...frame}
-    const {now,...light}=daylight(hour,frame,table)
+    const hour=Math.round(moment*240)/240,asked=[hour,settings.sunrise,settings.moon].join()
+    if(lit===asked)return
+    lit=asked
+    const {now,...light}=daylight(hour,settings,table)
     for(let i=0;i<table.length;i++)short[i]=DataUtils.toHalfFloat(Math.min(60000,table[i]))
     airMap.needsUpdate=true
     u.toLamp.value.set(...now.lamp.to)
     u.toSun.value.set(...now.sun.to)
     u.toMoon.value.set(...now.moon.to)
+    u.moonLit.value.set(...now.moon.lit)
     u.lamp.value.set(...light.lamp)
     u.lampAloft.value.set(...light.cloudLamp)
     u.sky.value.set(...light.sky)
     u.low.value.set(...light.low)
     u.starlight.value.set(...light.stars)
-    u.disc.value.set(now.solar?now.sun.power:0,now.moon.power)
+    u.disc.value.set(now.solar?now.sun.power:0,now.moon.seen)
     u.night.value.x=u.dark.value=now.night
   }
   const api={gl,renderer,scale:1,
@@ -191,6 +194,7 @@ async function* build(canvas,settings,{hour,moment,progress}){
       breathe()
       u.clock.value=time%period
       u.bright.value=settings.light
+      u.cloudCover.value.set(...covers[settings.clouds])
       const calm=Math.min(1,settings.wind*2)
       u.night.value.y=calm
       // Clouds go with the wind of their height. Their pattern returns after 64 km.

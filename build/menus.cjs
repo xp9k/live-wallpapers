@@ -5,6 +5,14 @@
 //   script: what the settings dialog of Plasma (config.qml) reads.
 const type = {string: 'String', number: 'Double', boolean: 'Bool'};
 
+// Lists about what the scene shows, for the scenes that have them: name and a text for every value.
+// The times of the moon are those of a day with sunrise at 6:00 and sunset at 18:00.
+const lists = {
+  moon: ['Луна', {new: 'Новолуние (луны нет)', young: 'Молодой месяц (вечером до 21:00)', half: 'Половина, растёт (до полуночи)',
+    large: 'Почти полная, растёт (до 3:00)', full: 'Полная (всю ночь)', waning: 'Почти полная, убывает (с 21:00)',
+    last: 'Половина, убывает (с полуночи)', old: 'Старый месяц (с 3:00 до рассвета)'}],
+  clouds: ['Облака', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много', most: 'Почти всё небо'}]
+};
 // Settings that only the 3D version knows, each scene has some of them: name and a text for every
 // value. They say what the user sees, not numbers.
 const only3d = {
@@ -26,7 +34,10 @@ function fromRanges({defaults, ranges, choices}, spatial) {
   // Lively has whole numbers only: percentages, and hours and minutes apart for the time of day.
   const slider = (key, text, scale = 1) => ({type: 'slider', text, min: Math.round(ranges[key][0] * scale),
     max: Math.round(ranges[key][1] * scale), step: 1, value: Math.round(defaults[key] * scale)});
-  const own = Object.entries(only3d).filter(([key]) => choices[key]);
+  const known = table => Object.entries(table).filter(([key]) => choices[key]), own = known(only3d), shown = known(lists);
+  const pick = (key, text, names) => dropdown(key, text, choices[key].map(value => names[value]), choices[key]);
+  const items = table => Object.fromEntries(table.map(([key, [text, names]]) =>
+    [key, {text, values: choices[key], items: choices[key].map(value => names[value])}]));
   return {
     lively: {
       // Not every scene has two versions.
@@ -35,6 +46,8 @@ function fromRanges({defaults, ranges, choices}, spatial) {
         ({auto: 'По часам компьютера', manual: 'Вручную', cycle: 'Сутки за 2 минуты'})[mode]), choices.timeMode),
       hours: {type: 'slider', text: 'Вручную: часы', min: 0, max: 23, step: 1, value: Math.floor(defaults.hour)},
       minutes: {type: 'slider', text: 'Вручную: минуты', min: 0, max: 59, step: 1, value: Math.round(defaults.hour % 1 * 60)},
+      ...ranges.sunrise && {sunrise: slider('sunrise', 'Где восходит солнце (0 впереди, 90 справа, 180 сзади, 270 слева)')},
+      ...Object.fromEntries(shown.map(([key, [text, names]]) => [key, pick(key, text, names)])),
       ...ranges.fireflies && {fireflies: slider('fireflies', 'Светлячки ночью')},
       ...ranges.wind && {wind: slider('wind', 'Сила ветра (%)', 100)},
       ...ranges.waves && {waves: slider('waves', 'Волны (%)', 100)},
@@ -44,14 +57,13 @@ function fromRanges({defaults, ranges, choices}, spatial) {
       light: slider('light', 'Яркость (%)', 100),
       ...ranges.dust && {dust: slider('dust', 'Количество пыли (%)', 100)},
       quality: dropdown('quality', 'Качество', ['Экономичное', 'Высокое', 'Ультра'], ['eco', 'high', 'ultra']),
-      ...Object.fromEntries(own.map(([key, [text, names]]) => [key, dropdown(key, marked(text), choices[key].map(value => names[value]), choices[key])])),
+      ...Object.fromEntries(own.map(([key, [text, names]]) => [key, pick(key, marked(text), names)])),
       fps: slider('fps', 'Частота кадров (FPS)'),
       paused: {type: 'checkbox', text: 'Пауза анимации', value: false}
     },
     plasma: Object.entries({...defaults, paused: false, autoPause: true}).map(([key, value]) => [key, type[typeof value], value]),
     keys: Object.keys(defaults),
-    script: {defaults, ranges, only3d: Object.fromEntries(own.map(([key, [text, names]]) =>
-      [key, {text, values: choices[key], items: choices[key].map(value => names[value])}]))}
+    script: {defaults, ranges, only3d: items(own), ...shown.length && {lists: items(shown)}}
   };
 }
 

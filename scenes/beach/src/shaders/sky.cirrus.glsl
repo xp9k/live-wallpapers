@@ -8,7 +8,7 @@ vec4 cirrus(vec3 d){
   float t=reachTo(d.y,8800.);
   vec2 q=d.xz*t-skyHigh;
   float near=texture(skyThreads,q/52000.+vec2(.13,.41)).r,far=texture(skyThreads,mat2(.8,.6,-.6,.8)*q/131000.).r;
-  float patch_=smoothstep(.42,.95,texture(skyPatches,q/230000.+.37).r);
+  float patch_=smoothstep(.42,.95,texture(skyPatches,q/230000.+.37).r+skyCover.z)*skyCover.w;
   float thick_=patch_*(.45*near+.9*far*near+.25*far);
   // Seen along the sheet the threads lie behind one another.
   float depth=thick_*min(.55/max(d.y,.05),4.)*.29,cover=1.-exp(-depth);

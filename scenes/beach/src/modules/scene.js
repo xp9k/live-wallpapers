@@ -40,7 +40,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
       map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
       return map
     }}
-  light.daytime(12,frame)
+  light.daytime(12,settings)
   // A module gets the world and returns {object, refine(level), resize(w,h), step(t,dt), seek(t), draw(), dispose()}; all
   // optional. step moves simulated things on, seek brings them to a moment from nothing, draw makes
   // the pictures that the frame needs. Everything that is a plain function of the time belongs in draw.
@@ -75,7 +75,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
   function draw(hour){
     world.hour=hour
     clock(world.time)
-    light.daytime(hour,frame)
+    light.daytime(hour,settings)
     camera.updateMatrixWorld()
     for(const part of live)part.draw?.()
     film.draw(scene,camera,light.now)

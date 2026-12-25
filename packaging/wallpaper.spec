@@ -70,6 +70,13 @@ done
 %{wallpapers}/*
 
 %changelog
+* Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.3.0-1
+- Beach: new settings for the direction of the sunrise (full circle), the phase of the moon
+  and the amount of clouds, in the 3D and the 2.5D version.
+- Beach: the moon follows the path of the sun, by its phase. It no longer rises where the sun
+  has set, and with the half moon of the defaults the second half of the night is dark.
+- Beach: no path of the sun on the water after sunset.
+
 * Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.2.0-1
 - New scene: New Year. It takes the place of the separate ny-wallpaper package and
   keeps its saved settings.

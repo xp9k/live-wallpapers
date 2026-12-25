@@ -1,10 +1,14 @@
 export const defaults = Object.freeze({
   wind: 1, waves: 1, light: 1, quality: 'ultra', fps: 30, timeMode: 'auto', hour: 17, mode: '3d',
-  load: 'free', resolution: 'full', edges: 'smooth', water: 'full'
+  load: 'free', resolution: 'full', edges: 'smooth', water: 'full', sunrise: 175, moon: 'half', clouds: 'some'
 })
-export const ranges = Object.freeze({wind: [0,2], waves: [0,2], light: [.5,1.5], fps: [15,120], hour: [0,24]})
+// Hours that the moon goes behind the sun: from the new moon over the first half and the full moon
+// to the last crescent.
+export const moons = Object.freeze({new: 0, young: 3, half: 6, large: 9, full: 12, waning: 15, last: 18, old: 21})
+export const ranges = Object.freeze({wind: [0,2], waves: [0,2], light: [.5,1.5], fps: [15,120], hour: [0,24], sunrise: [0,360]})
 export const choices = Object.freeze({quality: ['eco','high','ultra'], timeMode: ['auto','manual','cycle'], mode: ['3d','2.5d'],
-  load: ['free','medium','low','least'], resolution: ['full','medium','low'], edges: ['smooth','plain'], water: ['full','simple']})
+  load: ['free','medium','low','least'], resolution: ['full','medium','low'], edges: ['smooth','plain'], water: ['full','simple'], moon: Object.keys(moons),
+  clouds: ['none','few','some','many','most']})
 // From here to "sharpness" only the 3D version is meant.
 // Share of the time between two pictures that the video card may work. 'free' has no limit: there
 // the resolution drops only when pictures are missing.

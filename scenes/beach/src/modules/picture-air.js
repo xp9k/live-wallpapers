@@ -106,8 +106,8 @@ const bright=PI/lum(passed(ground+.004,sin(48.6*PI/180),[0,0,0])),moonlight=8e-4
 
 // Everything that the shaders have to know about the light of an hour. table: Float32Array of
 // three skies one above another: air and haze of the sun, air of the moon.
-export function daylight(hour,frame,table){
-  const now=heavens(hour,frame),n=size.width*size.height*4,part=k=>table.subarray(k*n,(k+1)*n)
+export function daylight(hour,settings,table){
+  const now=heavens(hour,settings),n=size.width*size.height*4,part=k=>table.subarray(k*n,(k+1)*n)
   const sunUp=sin(now.sun.height*PI/180),moonUp=sin(now.moon.height*PI/180),moon=now.moon.power
   heaven(sunUp,bright,part(0),part(1))
   if(moon>0)heaven(moonUp,bright*moonlight*moon,part(2));else part(2).fill(0)

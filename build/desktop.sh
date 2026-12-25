@@ -73,7 +73,7 @@ for scene in "$@"; do
     midnight=1 noon=13 quality=eco more= versions='3d 2.5d'
     night='mean.b>1.2*mean.r&&mean>.03?1:0' day='mean.b<mean.r&&mean>.15?1:0'
     case "$scene" in
-        beach) id=org.xp9k.beach noon=12
+        beach) id=org.xp9k.beach midnight=22 noon=12
             night='mean<.28&&mean>.025&&mean.b>1.3*mean.r?1:0' day='mean>.35&&mean.b>mean.r?1:0' ;;
         cave) id=org.xp9k.cave ;;
         # The lamps keep the night warm: it is darker than the still picture of the evening and

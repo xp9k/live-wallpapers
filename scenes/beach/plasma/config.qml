@@ -22,6 +22,9 @@ ColumnLayout {
     property string cfg_resolution: Settings.defaults.resolution
     property string cfg_edges: Settings.defaults.edges
     property string cfg_water: Settings.defaults.water
+    property real cfg_sunrise: Settings.defaults.sunrise
+    property string cfg_moon: Settings.defaults.moon
+    property string cfg_clouds: Settings.defaults.clouds
     // Some settings work in the 3D version only.
     readonly property bool solid: cfg_mode === "3d"
 
@@ -68,6 +71,35 @@ ColumnLayout {
             text: Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0")
             Layout.minimumWidth: hourMetrics.width
             TextMetrics { id: hourMetrics; text: "00:00" }
+        }
+        Label { text: "Где восходит солнце" }
+        Slider {
+            Layout.fillWidth: true
+            from: Settings.ranges.sunrise[0]; to: Settings.ranges.sunrise[1]; stepSize: 5
+            value: config.cfg_sunrise
+            onMoved: config.cfg_sunrise = value
+        }
+        Label {
+            readonly property var sides: ["впереди", "впереди справа", "справа", "сзади справа", "сзади", "сзади слева", "слева", "впереди слева"]
+            text: Math.round(config.cfg_sunrise) + "°, " + sides[Math.round(config.cfg_sunrise / 45) % 8]
+            Layout.minimumWidth: sideMetrics.width
+            TextMetrics { id: sideMetrics; text: "000°, впереди справа" }
+        }
+        Label { text: Settings.lists.moon.text }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            model: Settings.lists.moon.items
+            currentIndex: Settings.lists.moon.values.indexOf(config.cfg_moon)
+            onActivated: config.cfg_moon = Settings.lists.moon.values[currentIndex]
+        }
+        Label { text: Settings.lists.clouds.text }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            model: Settings.lists.clouds.items
+            currentIndex: Settings.lists.clouds.values.indexOf(config.cfg_clouds)
+            onActivated: config.cfg_clouds = Settings.lists.clouds.values[currentIndex]
         }
         Label { text: "Ветер" }
         Slider {

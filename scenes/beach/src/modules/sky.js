@@ -30,6 +30,9 @@ const levels={
   high:{size:.85,steps:{VIEW_STEPS:180,LIGHT_STEPS:5},around:768,shade:192},
   ultra:{size:1,steps:{VIEW_STEPS:240,LIGHT_STEPS:6},around:1024,shade:256}
 }
+// How much of the sky is covered: rows of cumulus, metres that they are taller, how free the low
+// sun is of them, share and thickness of the ice clouds.
+const covers={none:[0,0,1,0,0],few:[8,-60,1,-.12,.8],some:[19,0,1,0,1],many:[44,60,.5,.1,1.15],most:[95,140,.15,.2,1.3]}
 // Metres a second in a usual wind: the clouds, the rise of their billows, the ice clouds.
 const speed=11,rise=1.1,iceSpeed=26
 // Where the clouds and the ice clouds are at the start: a pleasant sky, the beach in the sun.
@@ -110,17 +113,17 @@ export async function sky(world){
   const passing=target(256,64),again=target(32,32),clear=target(256,128,{...wrap,count:3})
   const joined=target(1,1,{...wrap,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const shade=target(1,1),nine=target(9,1,{type:T.FloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
-  const weather=population(),field=skyField.uniforms
+  const field=skyField.uniforms
   let noise=[],small
   const own=(names,make)=>Object.fromEntries(names.split(' ').map(name=>[name,{value:make()}]))
   const uniforms={
     airPass:{value:passing.texture},airAgain:{value:again.texture},
     skyClear:{value:clear.textures[0]},skySunHaze:{value:clear.textures[1]},skyMoonHaze:{value:clear.textures[2]},
-    skyWeather:{value:weather},skyThreads:{value:ice},skyPatches:{value:where},skyMoon:{value:moon},skyPixel:{value:.001},
+    skyWeather:{value:null},skyThreads:{value:ice},skyPatches:{value:where},skyMoon:{value:moon},skyPixel:{value:.001},
     ...own('skyNoise skyFine skyOld skyOldFar skyNew skyNewFar',()=>null),
     ...own('sunLight moonLight skyDrift skyLampHigh skyLampLow skyIceSun skyIceMoon skyAbove skyBelow',()=>new T.Vector3()),
-    ...own('skyWindow skyAge skyTurn',()=>new T.Vector4()),...own('skyHigh skySpeed skyGains',()=>new T.Vector2()),
-    ...own('skyToWorld skyFromWorld',()=>new T.Matrix4()),
+    ...own('skyWindow skyAge skyCover',()=>new T.Vector4()),...own('skyHigh skySpeed skyGains skyStarlight',()=>new T.Vector2()),
+    ...own('skyToWorld skyFromWorld',()=>new T.Matrix4()),skyStars:{value:new T.Matrix3()},
     ...airflow.uniforms,...lamp.uniforms,...field
   }
   const head='#define PASS_TABLE\nprecision highp sampler3D;\n'+airflow.glsl+lamp.glsl+skyField.glsl+airCode
@@ -178,8 +181,8 @@ export async function sky(world){
     u.skyLampLow.value.multiplyScalar(last)
     lampAt(u.skyIceSun.value,sun,8800)
     lampAt(u.skyIceMoon.value,now.moon,8800)
-    const turn=world.hour*Math.PI/12
-    u.skyTurn.value.set(Math.cos(turn),Math.sin(turn),now.night*(1-.45*now.moon.power),now.night*(1-.86*now.moon.power))
+    u.skyStars.value.set(...now.stars.flat())
+    u.skyStarlight.value.set(now.night*(1-.45*now.moon.power),now.night*(1-.86*now.moon.power))
     u.skyAge.value.w=Math.min(1,settings.wind)
     pass(renderer,paint.clear,clear)
   }
@@ -256,7 +259,17 @@ export async function sky(world){
     if(pictures.size(Math.max(8,Math.round(width*level.size*1.05)),Math.max(8,Math.round(height*level.size*(1.05-low)/2))))fresh=false
     skyPixel.value=2*camera.projectionMatrixInverse.elements[5]/height/level.size
   }
-  let hourBefore=0,timeBefore=0,litHour=0,windBefore=0
+  let covered
+  function cover(){
+    if(covered===settings.clouds)return
+    covered=settings.clouds
+    const [streets,...rest]=covers[covered]
+    uniforms.skyWeather.value?.dispose()
+    uniforms.skyWeather.value=population(streets)
+    uniforms.skyCover.value.set(...rest)
+    fresh=false
+  }
+  let hourBefore=0,timeBefore=0,litHour=0,windBefore=0,pathBefore
   return {object,
     refine({name}){
       level=levels[name]
@@ -284,13 +297,15 @@ export async function sky(world){
       fresh=false
     },
     draw(){
-      const {time,hour}=world,passed=time-timeBefore,turned=Math.abs(hour-hourBefore)
+      const {time,hour}=world,passed=time-timeBefore,turned=Math.abs(hour-hourBefore),path=settings.sunrise+settings.moon
       // The accelerated day moves the hour with the clock. Any other change is a leap.
-      if(passed<0||turned>(passed>0?.012+passed*.24:.0005)&&turned<23.5||windBefore!==settings.wind)fresh=false
+      if(passed<0||turned>(passed>0?.012+passed*.24:.0005)&&turned<23.5||windBefore!==settings.wind||pathBefore!==path)fresh=false
       const quick=passed>0&&turned/passed>.01
       hourBefore=hour
       timeBefore=time
       windBefore=settings.wind
+      pathBefore=path
+      cover()
       look()
       // By the real clock the sky changes slowly: new tables of light every few seconds will do.
       if(!fresh||quick||Math.abs(hour-litHour)>.0015){shine();litHour=hour}
@@ -310,7 +325,7 @@ export async function sky(world){
       pictures.show(time,now.exposure)
     },
     dispose(){
-      for(const one of [passing,again,clear,joined,shade,nine,...noise,pictures,around,weather,ice,where,moon,
+      for(const one of [passing,again,clear,joined,shade,nine,...noise,pictures,around,uniforms.skyWeather.value,ice,where,moon,
         object.geometry,...Object.values(paint)])one.dispose()
     }}
 }
