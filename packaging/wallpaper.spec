@@ -36,17 +36,17 @@ AutoReqProv:    no
 @ABOUT_EN@
 
 Rendered inside Plasma by Qt WebEngine with WebGL 2, offline. The light follows
-the computer clock. A light 2.5D version and other settings are available in the
-desktop wallpaper settings. The animation pauses while a maximized or fullscreen
-window covers the screen.
+the computer clock. The animation pauses while a maximized or fullscreen window
+covers the screen.
+@SETTINGS_EN@
 
 %description -l ru
 @ABOUT_RU@
 
 Отрисовка внутри Plasma средствами Qt WebEngine и WebGL 2, без интернета. Свет
-следует часам компьютера. Лёгкая версия 2.5D и другие настройки доступны в
-параметрах обоев рабочего стола. Анимация останавливается, пока экран закрыт
+следует часам компьютера. Анимация останавливается, пока экран закрыт
 развёрнутым или полноэкранным окном.
+@SETTINGS_RU@
 
 %prep
 %setup -q
@@ -70,6 +70,12 @@ done
 %{wallpapers}/*
 
 %changelog
+* Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.2.0-1
+- New scene: New Year. It takes the place of the separate ny-wallpaper package and
+  keeps its saved settings.
+- Settings that lower the load on the graphics card in the 3D versions: overall load,
+  resolution, edges, water, haze and light beams, shadows, light on still objects.
+
 * Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.1.0-1
 - New scene: Beach, with a 3D and a light 2.5D version.
 - Cave and TLOU keep their full resolution when the chosen frame rate is above that of the

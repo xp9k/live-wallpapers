@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const {version} = require('../package.json');
-const names = ['beach', 'cave', 'ocean', 'tlou'];
+const names = ['beach', 'cave', 'ny', 'ocean', 'tlou'];
 const common = 'live-wallpapers';
 
 function scene(key) {

@@ -8,11 +8,13 @@ const {defaults} = require('../src/modules/settings.js');
 
 const id = 'org.tlou.stillalive', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'light Double 1', 'dust Double 1.4', 'quality String ultra', 'fps Double 60', 'timeMode String auto',
-  'hour Double 13', 'fireflies Double 24', 'mode String 3d', 'paused Bool false', 'autoPause Bool true'];
+  'hour Double 13', 'fireflies Double 24', 'mode String 3d', 'load String free',
+  'resolution String full', 'haze String full', 'shadows String full', 'paused Bool false', 'autoPause Bool true'];
 
 async function check({browser, url, out, json}) {
   const menu = json('LivelyProperties.json');
-  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hour', 'fireflies', 'wind', 'light', 'dust', 'quality', 'fps', 'paused']);
+  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'fireflies', 'wind', 'light', 'dust', 'quality',
+    'load', 'resolution', 'haze', 'shadows', 'fps', 'paused']);
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const errors = [], requests = [];
   page.on('request', request => requests.push(path.posix.basename(new URL(request.url()).pathname)));
@@ -58,7 +60,7 @@ async function check({browser, url, out, json}) {
     }
     return {mean: sum / (a.length * .75), most};
   }, [values, area, moments]);
-  const normal = {timeMode: 'manual', quality: 'high', wind: 1, light: 1, dust: 0, fireflies: 0};
+  const normal = {timeMode: 'manual', quality: 'high', load: 'free', resolution: 'full', haze: 'full', shadows: 'full', wind: 1, light: 1, dust: 0, fireflies: 0};
 
   // What both versions of the scene must do.
   async function checkScene(mode, screenshot) {
@@ -82,7 +84,30 @@ async function check({browser, url, out, json}) {
     await page.waitForTimeout(300);
     assert.deepEqual([(await stats()).time, (await stats()).frames], [now.time, now.frames], mode + ': paused scene must not be drawn');
 
-    await configure({quality: 'ultra', hour: 13});
+    // The cheaper picture shows the same room.
+    const usual = await brightness({quality: 'ultra', hour: 13});
+    for (const cheap of [{haze: 'simple'}, {shadows: 'simple'}, {resolution: 'low'}, {haze: 'full', shadows: 'full', resolution: 'full'}]) {
+      const now = await brightness(cheap);
+      assert.ok(Math.abs(now / usual - 1) < .03, `${mode}, ${JSON.stringify(cheap)}: ${[usual, now]}`);
+    }
+    // The resolution follows its setting. The 2.5D version leaves all of this alone.
+    await page.setViewportSize({width: 1920, height: 1080});
+    const size = async values => { await configure(values); return (await stats()).resolution.join('x'); };
+    assert.deepEqual([await size({resolution: 'medium'}), await size({resolution: 'low'}), await size({load: 'least'}), await size({resolution: 'full', load: 'free'})],
+      mode === '3D' ? ['1440x810', '1280x720', '1280x720', '1920x1080'] : Array(4).fill('1920x1080'), mode + ': resolution');
+    // A limit of the load keeps the resolution above 720 lines and the rate below 30.
+    if (mode === '3D') {
+      await configure({load: 'least', fps: 60});
+      await page.evaluate(() => tlouWallpaper.pause(false));
+      await page.waitForTimeout(8000);
+      const begun = await stats();
+      await page.waitForTimeout(3000);
+      await page.evaluate(() => tlouWallpaper.pause(true));
+      const limited = await stats();
+      assert.ok(Math.min(...limited.resolution) >= 719 && limited.frames - begun.frames < 100, `${mode}, least load: ${JSON.stringify(limited)}`);
+    }
+    await page.setViewportSize({width: 1280, height: 720});
+    await configure({quality: 'ultra', hour: 13, load: 'free'});
     await page.setViewportSize({width: 720, height: 1280});
     await page.waitForFunction(() => String(tlouWallpaper.getStats().resolution) === '720,1280');
     await page.setViewportSize({width: 1280, height: 720});
@@ -110,12 +135,13 @@ async function check({browser, url, out, json}) {
   now = await stats();
   assert.deepEqual(now.settings, defaults, 'The Lively menu starts with the defaults of the scene');
   assert.equal(now.paused, false);
-  const saved = {timeMode: 1, hour: 1290, fireflies: 40, wind: 75, light: 125, dust: 50, quality: 0, fps: 24, paused: true};
+  const saved = {timeMode: 1, hours: 21, minutes: 30, fireflies: 40, wind: 75, light: 125, dust: 50, quality: 0, load: 2, resolution: 1, haze: 1, shadows: 1, fps: 24, paused: true};
   await page.goto(url);
   await ready();
   await lively(saved);
   now = await stats();
-  assert.deepEqual(now.settings, {wind: .75, light: 1.25, dust: .5, quality: 'eco', fps: 24, timeMode: 'manual', hour: 21.5, fireflies: 40, mode: '3d'});
+  assert.deepEqual(now.settings, {wind: .75, light: 1.25, dust: .5, quality: 'eco', fps: 24, timeMode: 'manual', hour: 21.5, fireflies: 40, mode: '3d',
+    load: 'low', resolution: 'medium', haze: 'simple', shadows: 'simple'});
   assert.deepEqual([now.hour, now.paused], [21.5, true]);
   await lively({quality: 99, hour: null, unknown: 10, toString: 1});
   await configure({wind: 9, dust: -1, light: 'x', fps: null});
@@ -163,7 +189,8 @@ async function check({browser, url, out, json}) {
   await lively({mode: 1, ...saved});
   await ready();
   now = await stats();
-  assert.deepEqual(now.settings, {wind: .75, light: 1.25, dust: .5, quality: 'eco', fps: 24, timeMode: 'manual', hour: 21.5, fireflies: 40, mode: '2.5d'});
+  assert.deepEqual(now.settings, {wind: .75, light: 1.25, dust: .5, quality: 'eco', fps: 24, timeMode: 'manual', hour: 21.5, fireflies: 40, mode: '2.5d',
+    load: 'low', resolution: 'medium', haze: 'simple', shadows: 'simple'});
   assert.deepEqual([now.hour, now.paused], [21.5, true]);
   await page.evaluate(() => tlouWallpaper.destroy());
   assert.equal((await stats()).ready, false);

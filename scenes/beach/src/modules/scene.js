@@ -5,6 +5,7 @@ import {developing} from './develop.js'
 import {breeze,period} from './wind.js'
 import {shore} from './layout.js'
 import {detail} from './detail.js'
+import {sharpness} from './settings.js'
 import {release} from './shared.js'
 import {sky} from './sky.js'
 import {surf} from './surf.js'
@@ -63,11 +64,12 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
     const next=detail[settings.quality]
     if(next!==level){level=next;for(const part of live)part.refine?.(level)}
     const ratio=Math.min(devicePixelRatio||1,2)
-    const scale=ratio*Math.min(1,Math.sqrt(level.pixels/(width*height*ratio*ratio)))*api.scale
+    const full=ratio*Math.min(1,Math.sqrt(level.pixels/(width*height*ratio*ratio)))
+    const scale=full*sharpness(settings,full*Math.min(width,height))*api.scale
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
     lens(width,height)
-    film.resize(w,h,level)
+    film.resize(w,h,settings.edges==='plain'?{...level,samples:0}:level)
     for(const part of live)part.resize?.(w,h)
   }
   function draw(hour){

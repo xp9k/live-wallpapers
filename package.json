@@ -1,9 +1,9 @@
 {
   "name": "live-wallpapers",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
-  "description": "Beach, Cave, Ocean Paradise and TLOU: living wallpapers for Windows (Lively), MOS 12 / Plasma 5 and MOS 13 / Plasma 6",
+  "description": "Beach, Cave, New Year, Ocean Paradise and TLOU: living wallpapers for Windows (Lively), MOS 12 / Plasma 5 and MOS 13 / Plasma 6",
   "author": "xp9k (https://github.com/xp9k)",
   "homepage": "https://github.com/xp9k/live-wallpapers",
   "repository": {

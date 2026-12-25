@@ -6,6 +6,11 @@ export const detail=[
   {pixels:3.8e6,samples:4,map:512,rays:222,steps:14,motes:710,fish:0,floor:[400,266],sea:[416,304],crown:72,farCrown:18,tentacle:[10,19]},
   {pixels:9e6,samples:4,map:768,rays:222,steps:18,motes:880,fish:0,floor:[400,266],sea:[416,304],crown:72,farCrown:18,tentacle:[10,19]}
 ]
+// The settings of the user that make a level cheaper: simple water and its light on the ground are
+// those of the lowest level.
+const {map,rays,floor,sea}=detail[0]
+export const lighter=(level,{edges,water})=>({...level,...edges==='plain'&&{samples:0},
+  ...water==='simple'&&{map,rays,floor,sea}})
 // Opaque objects are drawn from the camera to the back, so that hidden pixels of the
 // sea and the floor are rejected by depth before their expensive shaders run.
 export const order={corals:0,ledges:1,sea:2,floor:3}

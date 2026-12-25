@@ -16,6 +16,7 @@ export const lit={
   sparks:{value:Array.from({length:12},()=>new T.Vector4())},sparkColour:{value:new T.Vector3(.62,1,.10)},
   strip:{value:new T.Vector2()},
   moving:{value:0},
+  taps:{value:32},
   bare:{value:0}}
 const lightPars=pars.replace('#include <beam>',()=>beam)
 
@@ -52,7 +53,7 @@ litAt=(modelMatrix*litPoint).xyz;`)
     f=insert(f,'#include <roughnessmap_fragment>',shape.rough)
     f=insert(f,'#include <normal_fragment_maps>',shape.bump)
     f=insert(f,'#include <common>',shape.fpars)
-    f=insert(f,'#include <lights_physical_pars_fragment>','#define BEAM_TAPS 32\n'+lightPars)
+    f=insert(f,'#include <lights_physical_pars_fragment>',lightPars)
     f=swap(f,'#include <lights_fragment_begin>',body)
     f=swap(f,'#include <lights_fragment_maps>','')
     f=swap(f,'#include <lights_fragment_end>','RE_IndirectSpecular(radiance,iblIrradiance,clearcoatRadiance,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);')

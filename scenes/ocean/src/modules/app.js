@@ -14,14 +14,16 @@ const memory={
 assign({mode:memory.mode})
 fromQuery(query)
 
+// What decides how a picture is drawn, not what it shows.
+const drawing=()=>['quality','fps','resolution','edges','water'].map(name=>settings[name]).join()
 function configure(values){
-  const {quality,fps}=settings
+  const before=drawing()
   assign(values)
   if(settings.mode!==mode){
     memory.mode=settings.mode
     return change()
   }
-  if(settings.quality!==quality||settings.fps!==fps)resize()
+  if(drawing()!==before)resize()
 }
 function pause(value){paused=!!value;playback()}
 
@@ -113,17 +115,19 @@ function resize(){
 }
 // Auto quality keeps the time of one frame within a share of the frame interval, so that
 // the GPU stays mostly idle. The frame rate alone would only tell when it is overloaded.
+// The finest level has to fit without the lighter settings too: what they save stays saved.
 const pixel=new Uint8Array(4)
 const finish=()=>context.readPixels(0,0,1,1,context.RGBA,context.UNSIGNED_BYTE,pixel)
 function judge(cost){
   probe=frames+3
   if(samples.push(cost)<7)return
   const typical=samples.sort((a,b)=>a-b)[3],budget=.3*1000/settings.fps
+  const room=auto+2<scene.levels?typical:typical/(scene.share??1)
   samples=[]
   probe=frames+settings.fps*60
   if(typical>budget*1.2&&auto>0){ceiling=--auto;refine()}
   // The next level takes up to 2.3 times longer.
-  else if(typical*2.3<budget&&auto<ceiling){auto++;refine()}
+  else if(room*2.3<budget&&auto<ceiling){auto++;refine()}
 }
 function tick(now){
   handle=requestAnimationFrame(tick)

@@ -15,7 +15,7 @@ uniform float moving;             // 1 while the plants are drawn: they are not 
 uniform vec2 strip;               // where the strip in work begins, pixels
 uniform vec3 through;
 varying vec3 litAt;
-const int TAPS=BEAM_TAPS;
+uniform int taps;                 // looks that soften the edge of a shadow
 float shade(vec2 uv,float z){return step(z,min((BEAM_RANGE*textureLod(bodyMap,uv,0.).r),(BEAM_RANGE*textureLod(movingMap,uv,0.).r)));}
 // Share of the disc that is seen: the farther the caster, the wider its soft edge.
 float beamAt(vec3 at,vec3 n,float slope){
@@ -34,11 +34,11 @@ float beamAt(vec3 at,vec3 n,float slope){
   if(casters>15.5)return 0.;
   float soft=max(bodyDisc*.5*(p.z-sum/casters),bodySpan.x*bodySpan.z*2.6);
   float lit=0.;
-  for(int i=0;i<TAPS;i++){
-    float a=turn+1.+float(i)*2.3999632,r=sqrt((float(i)+.5)/float(TAPS));
+  for(int i=0;i<taps;i++){
+    float a=turn+1.+float(i)*2.3999632,r=sqrt((float(i)+.5)/float(taps));
     lit+=shade(p.xy+vec2(cos(a),sin(a))*r*soft/bodySpan.xy,p.z);
   }
-  return lit/float(TAPS)*openGap(at);
+  return lit/float(taps)*openGap(at);
 }
 vec4 gatherMoving(out float open){
   ivec2 at=ivec2(gl_FragCoord.xy+strip),last=textureSize(nookMap,0)-1;

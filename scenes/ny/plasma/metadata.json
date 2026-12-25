@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.ny.livewallpaper",
+    "Name": "New Year - Live Wallpaper",
+    "Description": "A New Year room lit by the time of day: glowing tree, floor lamp and candles, snow outside, an old TV set, a real clock and calendar.",
+    "Description[ru]": "Новогодняя комната, свет меняется по времени суток: ёлка, торшер и свечи, снег за окном, старый телевизор, настоящие часы и календарь.",
+    "Authors": [{"Name": "xp9k", "Website": "https://github.com/xp9k"}],
+    "Website": "https://github.com/xp9k/live-wallpapers",
+    "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

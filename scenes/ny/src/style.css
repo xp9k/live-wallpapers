@@ -1,0 +1,25 @@
+:root { color-scheme: dark; background: #1a140e; }
+* { box-sizing: border-box; }
+html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { overscroll-behavior: none; cursor: default; user-select: none; -webkit-user-select: none; }
+main { position: fixed; inset: 0; isolation: isolate; }
+#still, #scene { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+#still { object-fit: cover; object-position: center; filter: brightness(var(--light, 1)); }
+#scene { opacity: 0; }
+/* While the scene is being built its picture is only a blur, a little larger to hide the pale rim. */
+html.loading #still { filter: blur(1.6vmax) brightness(calc(var(--light, 1) * .8)); transform: scale(1.1); }
+#loader {
+  position: absolute; left: 50%; top: 50%; z-index: 1; margin: 0; padding: 0 0 1.1em .42em;
+  transform: translate(-50%, -50%); opacity: 0; transition: opacity .5s ease;
+  color: #f4ece0; font: 300 clamp(14px, 1.15vmax, 30px)/1.4 "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
+  letter-spacing: .42em; text-transform: uppercase; text-shadow: 0 0 1em rgba(0, 0, 0, .6); pointer-events: none;
+}
+#loader::before, #loader::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: max(1px, .09em); background: currentColor; opacity: .2;
+}
+/* The share that is done, moved by the compositor: it runs on while the page is busy. */
+#loader::after { opacity: .85; transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform .5s ease-out; }
+html.loading #loader { opacity: .85; }
+/* The scene fades in out of the blur. */
+html.ready #scene { opacity: 1; transition: opacity 1.4s ease; }
+@media (prefers-reduced-motion: reduce) { html.ready #scene, #loader, #loader::after { transition: none; } }

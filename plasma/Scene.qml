@@ -11,7 +11,8 @@ Item {
     property bool paused: false
     property bool loaded: false
 
-    readonly property string mode: configuration.mode
+    // Empty for a scene with a single version.
+    readonly property string mode: configuration.mode || ""
     readonly property string values: {
         const chosen = {};
         for (const key of Settings.page.keys) chosen[key] = configuration[key];
@@ -50,7 +51,7 @@ Item {
         active: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
         sourceComponent: WebEngineView {
             // The version is known at once, so the other one is never loaded in vain.
-            url: Qt.resolvedUrl("../web/index.html") + "?mode=" + scene.mode
+            url: Qt.resolvedUrl("../web/index.html") + (scene.mode ? "?mode=" + scene.mode : "")
             backgroundColor: Settings.page.stillFirst || restart.running ? "transparent" : Settings.page.colour
             settings.focusOnNavigationEnabled: false
             settings.showScrollBars: false

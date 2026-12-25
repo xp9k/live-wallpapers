@@ -2,8 +2,8 @@ import * as T from '../../../../libs/three/three.module.min.js'
 import {observer} from './camera.js'
 import {lighting} from './light.js'
 import {breeze,period} from './wind.js'
-import {detail} from './detail.js'
-import {hourOfDay} from './settings.js'
+import {detail,lighter} from './detail.js'
+import {hourOfDay,sharpness} from './settings.js'
 import {parts} from './parts.js'
 
 export {parts}
@@ -45,10 +45,11 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
     const next=detail[settings.quality]
     if(next!==level){level=next;for(const part of live)part.refine?.(level)}
     const ratio=Math.min(devicePixelRatio||1,2)
-    const scale=ratio*Math.min(1,Math.sqrt(level.pixels/(width*height*ratio*ratio)))*api.scale
+    const full=ratio*Math.min(1,Math.sqrt(level.pixels/(width*height*ratio*ratio)))
+    const scale=full*sharpness(settings,full*Math.min(width,height))*api.scale
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
-    light.resize(w,h,level)
+    light.resize(w,h,lighter(level,settings))
     frame(width,height)
   }
   function draw(hour){

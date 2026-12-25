@@ -18,6 +18,14 @@ ColumnLayout {
     property real cfg_hour: Settings.defaults.hour
     property real cfg_fireflies: Settings.defaults.fireflies
     property string cfg_mode: Settings.defaults.mode
+    property string cfg_load: Settings.defaults.load
+    property string cfg_resolution: Settings.defaults.resolution
+    property string cfg_edges: Settings.defaults.edges
+    property string cfg_haze: Settings.defaults.haze
+    property string cfg_shadows: Settings.defaults.shadows
+    property string cfg_refresh: Settings.defaults.refresh
+    // Some settings work in the 3D version only.
+    readonly property bool solid: cfg_mode === "3d"
 
     GridLayout {
         columns: 3
@@ -94,6 +102,60 @@ ColumnLayout {
             model: ["eco", "high", "ultra"]
             currentIndex: Math.max(0, model.indexOf(config.cfg_quality))
             onActivated: config.cfg_quality = currentText
+        }
+        Label { text: Settings.only3d.load.text; visible: config.solid }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            visible: config.solid
+            model: Settings.only3d.load.items
+            currentIndex: Settings.only3d.load.values.indexOf(config.cfg_load)
+            onActivated: config.cfg_load = Settings.only3d.load.values[currentIndex]
+        }
+        Label { text: Settings.only3d.resolution.text; visible: config.solid }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            visible: config.solid
+            model: Settings.only3d.resolution.items
+            currentIndex: Settings.only3d.resolution.values.indexOf(config.cfg_resolution)
+            onActivated: config.cfg_resolution = Settings.only3d.resolution.values[currentIndex]
+        }
+        Label { text: Settings.only3d.edges.text; visible: config.solid }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            visible: config.solid
+            model: Settings.only3d.edges.items
+            currentIndex: Settings.only3d.edges.values.indexOf(config.cfg_edges)
+            onActivated: config.cfg_edges = Settings.only3d.edges.values[currentIndex]
+        }
+        Label { text: Settings.only3d.haze.text; visible: config.solid }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            visible: config.solid
+            model: Settings.only3d.haze.items
+            currentIndex: Settings.only3d.haze.values.indexOf(config.cfg_haze)
+            onActivated: config.cfg_haze = Settings.only3d.haze.values[currentIndex]
+        }
+        Label { text: Settings.only3d.shadows.text; visible: config.solid }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            visible: config.solid
+            model: Settings.only3d.shadows.items
+            currentIndex: Settings.only3d.shadows.values.indexOf(config.cfg_shadows)
+            onActivated: config.cfg_shadows = Settings.only3d.shadows.values[currentIndex]
+        }
+        Label { text: Settings.only3d.refresh.text; visible: config.solid }
+        ComboBox {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            visible: config.solid
+            model: Settings.only3d.refresh.items
+            currentIndex: Settings.only3d.refresh.values.indexOf(config.cfg_refresh)
+            onActivated: config.cfg_refresh = Settings.only3d.refresh.values[currentIndex]
         }
         Label { text: "Частота кадров" }
         SpinBox { Layout.columnSpan: 2; from: Settings.ranges.fps[0]; to: Settings.ranges.fps[1]; value: config.cfg_fps; onValueModified: config.cfg_fps = value }

@@ -129,7 +129,7 @@ export function lighting(renderer,scene,camera,settings){
 
   const night={value:0},exposure={value:1}
   let turn_=0,whole=true,same=true
-  let last=null,fresh=true,bright=0,bodyName=''
+  let last=null,fresh=true,clean=false,bright=0,bodyName=''
   let wanted=0
   // The light changes only between two rounds of strips, so that a picture never mixes two moments.
   function daytime(hour){
@@ -171,11 +171,12 @@ export function lighting(renderer,scene,camera,settings){
     if(w!==width||h!==height){
       width=w;height=h
       for(const map of [frame,still,holeSum,nookSum,...rounds])map.setSize(w,h)
-      const part=h>1600?3:2
-      for(const map of airs)map.setSize(Math.ceil(w/part),Math.ceil(h/part))
       glows.forEach((map,i)=>map.setSize(Math.max(1,w>>i+1),Math.max(1,h>>i+1)))
       sums=0
     }
+    const part=(h>1600?3:2)*next.haze,wide=Math.ceil(w/part),high=Math.ceil(h/part)
+    if(airs[0].width!==wide||airs[0].height!==high){for(const map of airs)map.setSize(wide,high);fresh=true}
+    lit.taps.value=next.taps
     strip.setSize(w,Math.ceil(h/next.strips))
     turn_=0;whole=true
     if(bodyDepth.width!==next.shadow){
@@ -249,6 +250,17 @@ export function lighting(renderer,scene,camera,settings){
   }
   function atmosphere(){
     const [into,from]=airs,u=airPass.uniforms
+    // Clean air has nothing to show: an empty picture stays until there is dust again.
+    if(!settings.dust){
+      if(!clean||fresh){
+        for(const map of airs){renderer.setRenderTarget(map);renderer.setClearColor(0,0);renderer.clear()}
+        develop.uniforms.air.value=into.texture
+        develop.uniforms.airPixel.value.set(1/into.width,1/into.height)
+        clean=true;fresh=false
+      }
+      return
+    }
+    if(clean){clean=false;fresh=true}
     u.past.value=from.texture
     u.keep.value=fresh?0:.93
     shared.turn.value=(frames*.61803398875)%1

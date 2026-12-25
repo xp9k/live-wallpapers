@@ -8,7 +8,8 @@ const schema = require('../src/settings.json');
 const keys = Object.keys(schema).sort();
 
 const id = 'org.xp9k.oceanparadise', pictures = ['preview.jpg', 'preview.gif'], extra = ['project.json', 'LICENSE.txt'];
-const saved = ['mode String 3d', 'timeMode String auto', 'hour Int 9', 'minute Int 30', 'quality String auto', 'fps Int 30', 'autoPause Bool true'];
+const saved = ['mode String 3d', 'timeMode String auto', 'hour Int 9', 'minute Int 30', 'quality String auto',
+  'resolution String full', 'edges String smooth', 'water String full', 'fps Int 30', 'autoPause Bool true'];
 
 async function check({browser, url, out, json}) {
   const lively = json('LivelyProperties.json'), engine = json('project.json').general.properties;
@@ -125,6 +126,23 @@ async function check({browser, url, out, json}) {
       await page.evaluate(v => oceanParadise.configure({hour: 12, quality: v}), quality);
       assert.ok(await luma(await shot(`shape-${mode}.png`)) > .1, mode + ' is not black: ' + quality);
     }
+    // The lighter settings show the same reef. The 2.5D version leaves them alone.
+    const whole = await luma(await shot(`shape-${mode}.png`));
+    for (const lighter of [{edges: 'plain'}, {water: 'simple'}, {resolution: 'low'}]) {
+      await page.evaluate(v => oceanParadise.configure(v), lighter);
+      const now = await luma(await shot(`shape-${mode}.png`));
+      assert.ok(Math.abs(now / whole - 1) < .06, `${mode}, ${JSON.stringify(lighter)}: ${[whole, now]}`);
+    }
+    await page.setViewportSize({width: 1920, height: 1080});
+    const size = resolution => page.evaluate(v => {
+      oceanParadise.configure({resolution: v});
+      const {width, height} = document.querySelector('canvas');
+      return width + 'x' + height;
+    }, resolution);
+    assert.deepEqual([await size('medium'), await size('low'), await size('full')],
+      mode === '3d' ? ['1440x810', '1280x720', '1920x1080'] : Array(3).fill('1920x1080'), mode + ': resolution');
+    await page.evaluate(() => oceanParadise.configure({edges: 'smooth', water: 'full'}));
+    await page.setViewportSize({width: 540, height: 960});
     // The video card takes everything away and comes back.
     const bright = await luma(await shot(`shape-${mode}.png`));
     await page.evaluate(() => { window.card = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); card.loseContext(); });

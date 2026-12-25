@@ -23,6 +23,7 @@ Plasma, без интернета. Отдельный браузер, Node.js и
 
 - [Beach - Live Wallpaper](../scenes/beach/docs/settings.md)
 - [Cave - Live Wallpaper](../scenes/cave/docs/settings.md)
+- [New Year - Live Wallpaper](../scenes/ny/docs/settings.md)
 - [Ocean Paradise - Live Wallpaper](../scenes/ocean/docs/settings.md)
 - [TLOU - Live Wallpaper](../scenes/tlou/docs/settings.md)
 

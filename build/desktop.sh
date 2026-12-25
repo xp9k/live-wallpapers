@@ -39,8 +39,11 @@ choose() {
     })" >/dev/null
 }
 # Hour and version of the scene. The version is written first: the 3D scene must not draw the new hour.
+# A scene with a single version is called "only" and has no such setting.
 settings() {
-    choose "$id" "d.writeConfig('mode', '$2');
+    version="d.writeConfig('mode', '$2');"
+    if [ "$2" = only ]; then version=; fi
+    choose "$id" "$version
         d.writeConfig('quality', '$quality'); d.writeConfig('fps', 15);
         d.writeConfig('timeMode', 'manual'); d.writeConfig('hour', $1); $3"
 }
@@ -67,12 +70,16 @@ done
 for scene in "$@"; do
     # Only a living scene turns blue or dark in the moonlight: the still picture and the
     # loading screen keep the colours of the day.
-    midnight=1 noon=13 quality=eco more=
+    midnight=1 noon=13 quality=eco more= versions='3d 2.5d'
     night='mean.b>1.2*mean.r&&mean>.03?1:0' day='mean.b<mean.r&&mean>.15?1:0'
     case "$scene" in
         beach) id=org.xp9k.beach noon=12
             night='mean<.28&&mean>.025&&mean.b>1.3*mean.r?1:0' day='mean>.35&&mean.b>mean.r?1:0' ;;
         cave) id=org.xp9k.cave ;;
+        # The lamps keep the night warm: it is darker than the still picture of the evening and
+        # brighter than its blur while the scene is loading. Only the day is less yellow.
+        ny) id=org.ny.livewallpaper versions=only
+            night='mean>.2&&mean<.26?1:0' day='mean>.25&&mean.r<1.45*mean.b?1:0' ;;
         tlou) id=org.tlou.stillalive ;;
         ocean) id=org.xp9k.oceanparadise midnight=23 noon=12 quality=low more="d.writeConfig('minute', 0);"
             night='mean<.16&&mean>.02&&mean.b>1.3*mean.r?1:0' day='mean>.25?1:0' ;;
@@ -81,7 +88,7 @@ for scene in "$@"; do
     # The picture of the scene before must not pass for this one.
     choose org.kde.color "d.writeConfig('Color', '0,0,0');"
     picture blank 'mean<.01?1:0'
-    for mode in 3d 2.5d; do
+    for mode in $versions; do
         settings $midnight $mode "$more"
         picture "$scene-night-$mode" "$night"
         settings $noon $mode "$more"

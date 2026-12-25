@@ -13,9 +13,14 @@ ColumnLayout {
     property int cfg_hour: Settings.schema.hour.default
     property int cfg_minute: Settings.schema.minute.default
     property string cfg_quality: Settings.schema.quality.default
+    property string cfg_resolution: Settings.schema.resolution.default
+    property string cfg_edges: Settings.schema.edges.default
+    property string cfg_water: Settings.schema.water.default
     property int cfg_fps: Settings.schema.fps.default
     property bool cfg_autoPause: true
 
+    // Some settings work in the 3D version only.
+    readonly property bool solid: cfg_mode === "3d"
     readonly property var modes: Object.keys(Settings.schema.mode.options)
     readonly property var timeModes: Object.keys(Settings.schema.timeMode.options)
     readonly property var qualities: Object.keys(Settings.schema.quality.options)
@@ -65,6 +70,33 @@ ColumnLayout {
             model: config.qualities.map(name => Settings.schema.quality.options[name])
             currentIndex: config.qualities.indexOf(config.cfg_quality)
             onActivated: config.cfg_quality = config.qualities[currentIndex]
+        }
+        Label { text: Settings.schema.resolution.label; visible: config.solid }
+        ComboBox {
+            Layout.fillWidth: true
+            visible: config.solid
+            readonly property var names: Object.keys(Settings.schema.resolution.options)
+            model: names.map(name => Settings.schema.resolution.options[name])
+            currentIndex: names.indexOf(config.cfg_resolution)
+            onActivated: config.cfg_resolution = names[currentIndex]
+        }
+        Label { text: Settings.schema.edges.label; visible: config.solid }
+        ComboBox {
+            Layout.fillWidth: true
+            visible: config.solid
+            readonly property var names: Object.keys(Settings.schema.edges.options)
+            model: names.map(name => Settings.schema.edges.options[name])
+            currentIndex: names.indexOf(config.cfg_edges)
+            onActivated: config.cfg_edges = names[currentIndex]
+        }
+        Label { text: Settings.schema.water.label; visible: config.solid }
+        ComboBox {
+            Layout.fillWidth: true
+            visible: config.solid
+            readonly property var names: Object.keys(Settings.schema.water.options)
+            model: names.map(name => Settings.schema.water.options[name])
+            currentIndex: names.indexOf(config.cfg_water)
+            onActivated: config.cfg_water = names[currentIndex]
         }
         Label { text: Settings.schema.fps.label }
         SpinBox {

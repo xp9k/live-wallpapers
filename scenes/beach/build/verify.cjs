@@ -10,13 +10,16 @@ const {view} = require('../src/modules/layout.js');
 
 const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality String ultra', 'fps Double 30',
-  'timeMode String auto', 'hour Double 17', 'mode String 3d', 'paused Bool false', 'autoPause Bool true'];
+  'timeMode String auto', 'hour Double 17', 'mode String 3d', 'load String free', 'resolution String full',
+  'edges String smooth', 'water String full',
+  'paused Bool false', 'autoPause Bool true'];
 // Where a body stands in the picture, in shares of its size.
 const place = ([x, y, z]) => [.5 - x / z * view.focal / view.width, (view.horizon + y / z * view.focal) / view.height];
 
 async function check({browser, url, out, json}) {
   const menu = json('LivelyProperties.json');
-  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hour', 'wind', 'waves', 'light', 'quality', 'fps', 'paused']);
+  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'wind', 'waves', 'light', 'quality',
+    'load', 'resolution', 'edges', 'water', 'fps', 'paused']);
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const errors = [], requests = [];
   page.on('request', request => requests.push(path.posix.basename(new URL(request.url()).pathname)));
@@ -92,6 +95,30 @@ async function check({browser, url, out, json}) {
     await page.waitForTimeout(300);
     assert.deepEqual([(await stats()).time, (await stats()).frames], [end.time, end.frames], mode + ': paused scene must not be drawn');
 
+    // The cheaper picture shows the same shore.
+    const [usual] = await look([whole], {...at, hour: 12});
+    for (const cheap of [{edges: 'plain'}, {water: 'simple'}, {resolution: 'low'}]) {
+      const [now] = await look([whole], {...at, hour: 12, ...cheap});
+      assert.ok(Math.abs(now / usual - 1) < .04, `${mode}, ${JSON.stringify(cheap)}: ${[usual, now]}`);
+    }
+    // The resolution follows its setting. The 2.5D version leaves all of this alone.
+    await page.setViewportSize({width: 1920, height: 1080});
+    const size = async values => { await configure({...normal, mode, ...values}); return (await stats()).resolution.join('x'); };
+    assert.deepEqual([await size({resolution: 'medium'}), await size({resolution: 'low'}), await size({resolution: 'low', load: 'least'}), await size()],
+      mode === '3d' ? ['1440x810', '1280x720', '1280x720', '1920x1080'] : Array(4).fill('1920x1080'), mode + ': resolution');
+    // A limit of the load keeps the resolution above 720 lines and the rate below 30.
+    if (mode === '3d') {
+      await configure({...normal, mode, load: 'least', fps: 60});
+      await page.evaluate(() => beachWallpaper.pause(false));
+      await page.waitForTimeout(8000);
+      const begun = await stats();
+      await page.waitForTimeout(3000);
+      await page.evaluate(() => beachWallpaper.pause(true));
+      const limited = await stats();
+      assert.ok(Math.min(...limited.resolution) >= 719 && limited.frames - begun.frames < 100, `${mode}, least load: ${JSON.stringify(limited)}`);
+    }
+    await page.setViewportSize({width: 1280, height: 720});
+
     await configure({...normal, mode, quality: 'ultra'});
     await seek(9);
     await page.setViewportSize({width: 540, height: 960});
@@ -142,11 +169,12 @@ async function check({browser, url, out, json}) {
   now = await stats();
   assert.deepEqual(now.settings, defaults, 'The Lively menu starts with the defaults of the scene');
   assert.equal(now.paused, false);
-  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, timeMode: 1, hour: 1110, fps: 24});
+  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, load: 2, resolution: 1, edges: 1, water: 1, timeMode: 1, hours: 18, minutes: 30, fps: 24});
   now = await stats();
-  assert.deepEqual(now.settings, {wind: .55, waves: 1.7, light: .9, quality: 'eco', timeMode: 'manual', hour: 18.5, fps: 24, mode: '3d'});
+  assert.deepEqual(now.settings, {wind: .55, waves: 1.7, light: .9, quality: 'eco', timeMode: 'manual', hour: 18.5, fps: 24, mode: '3d',
+    load: 'low', resolution: 'medium', edges: 'plain', water: 'simple'});
   assert.deepEqual([now.hour, now.paused], [18.5, true]);
-  await lively({quality: 99, hour: null, unknown: 10, toString: 1});
+  await lively({quality: 99, hours: null, minutes: null, hour: null, unknown: 10, toString: 1});
   await configure({waves: -1, wind: 3, fps: 0, light: 'x', quality: 'invalid'});
   now = await stats();
   assert.deepEqual([now.settings.waves, now.settings.wind, now.settings.fps, now.settings.light, now.settings.quality, now.hour],

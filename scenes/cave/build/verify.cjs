@@ -8,11 +8,14 @@ const {defaults} = require('../src/modules/settings.js');
 
 const id = 'org.xp9k.cave', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['light Double 1', 'dust Double 1', 'quality String ultra', 'fps Double 30', 'timeMode String auto',
-  'hour Double 13', 'fireflies Double 130', 'mode String 3d', 'paused Bool false', 'autoPause Bool true'];
+  'hour Double 13', 'fireflies Double 130', 'mode String 3d', 'load String free', 'resolution String full',
+  'edges String smooth', 'haze String full', 'shadows String full', 'refresh String full',
+  'paused Bool false', 'autoPause Bool true'];
 
 async function check({browser, url, out, json}) {
   const menu = json('LivelyProperties.json');
-  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hour', 'fireflies', 'light', 'dust', 'quality', 'fps', 'paused']);
+  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'fireflies', 'light', 'dust', 'quality',
+    'load', 'resolution', 'edges', 'haze', 'shadows', 'refresh', 'fps', 'paused']);
   const errors = [], requests = [], done = [];
   try {
     const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
@@ -87,6 +90,34 @@ async function check({browser, url, out, json}) {
         assert.ok((await stats()).ready, name + ' ' + quality); assert.ok(sum(mean) > 20, name + ' ' + quality + ' is not black');
       }
       done.push(name + ' quality');
+
+      // The cheaper picture shows the same cave. Air without dust and back leaves nothing behind.
+      const usual = sum((await look({hour: 12})).mean);
+      for (const cheap of [{edges: 'plain'}, {haze: 'simple'}, {shadows: 'simple'}, {refresh: 'simple'}, {resolution: 'low'}, {dust: 0}, {...own, hour: 12}]) {
+        const now = sum((await look(cheap)).mean);
+        // Without dust the glow of the haze is gone.
+        const same = cheap.dust === 0 ? now > usual * .6 && now < usual : Math.abs(now / usual - 1) < .03;
+        assert.ok(same, name + ', ' + JSON.stringify(cheap) + ': ' + [usual, now]);
+      }
+      // The resolution follows its setting. The 2.5D version leaves all of this alone.
+      await page.setViewportSize({width: 1920, height: 1080});
+      const size = async values => { await configure({...own, ...values}); return (await stats()).resolution.join('x'); };
+      assert.deepEqual([await size({resolution: 'medium'}), await size({resolution: 'low'}), await size({resolution: 'low', load: 'least'}), await size()],
+        mode === '3d' ? ['1440x810', '1280x720', '1280x720', '1920x1080'] : Array(4).fill('1920x1080'), name + ': resolution');
+      done.push(name + ' resolution');
+      // A limit of the load lowers the resolution, never below 720 lines, and the rate.
+      if (mode === '3d') {
+        await configure({...own, load: 'least', fps: 60});
+        await page.evaluate(() => caveWallpaper.pause(false));
+        await page.waitForTimeout(9000);
+        const c = await stats(); await page.waitForTimeout(3000); const e = await stats();
+        await page.evaluate(() => caveWallpaper.pause(true));
+        console.log(name + ', least load:', e.resolution, 'frames per second:', (e.frames - c.frames) / 3);
+        assert.ok(Math.min(...e.resolution) >= 719 && e.frames - c.frames < 100, name + ', least load: ' + JSON.stringify(e));
+        await configure(own);
+        assert.deepEqual((await stats()).resolution, [1920, 1080], name + ': the full picture comes back without a limit');
+        done.push(name + ' limited load');
+      }
       for (const [width, height] of [[1080, 1920], [2560, 1080], [1280, 720]]) {
         await page.setViewportSize({width, height});
         await page.waitForFunction(ratio => { const [w, h] = caveWallpaper.getStats().resolution; return Math.abs(w / h / ratio - 1) < .01; }, width / height);
@@ -112,8 +143,10 @@ async function check({browser, url, out, json}) {
     console.log('3D, start, s:', (Date.now() - t0) / 1000);
     await lively(Object.fromEntries(Object.entries(menu).map(([name, item]) => [name, item.value])));
     assert.deepEqual((await stats()).settings, {...defaults}, 'The Lively menu starts with the defaults of the scene');
-    const saved = {timeMode: 1, hour: 1290, fireflies: 40, light: 125, dust: 50, quality: 0, fps: 24};
-    const wanted = {light: 1.25, dust: .5, quality: 'eco', fps: 24, timeMode: 'manual', hour: 21.5, fireflies: 40};
+    const saved = {timeMode: 1, hours: 21, minutes: 30, fireflies: 40, light: 125, dust: 50, quality: 0, load: 2, resolution: 1,
+      edges: 1, haze: 1, shadows: 1, refresh: 1, fps: 24};
+    const wanted = {light: 1.25, dust: .5, quality: 'eco', fps: 24, timeMode: 'manual', hour: 21.5, fireflies: 40,
+      load: 'low', resolution: 'medium', edges: 'plain', haze: 'simple', shadows: 'simple', refresh: 'simple'};
     // The wind of an older version is ignored.
     await lively({...saved, wind: 75});
     assert.deepEqual((await stats()).settings, {...wanted, mode: '3d'});

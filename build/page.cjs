@@ -1,13 +1,14 @@
 'use strict';
 // The page of a scene: src/main.js starts it and loads the three-dimensional version or the 2.5D
-// picture, each a file of its own. All are bundled from src/modules, see "scripts" in scene.cjs.
+// picture, each a file of its own. New Year is only a picture. All are bundled from src/modules,
+// see "scripts" in scene.cjs.
 // "node build/page.cjs [scene...]" bundles the pages for a look in a browser.
 const path = require('node:path');
 const {buildSync} = require('esbuild');
 const {plan} = require('./scenes.cjs');
 
 // Pictures and meshes are inside the scripts: a page opened from file:// may not read files.
-const loader = {'.png': 'dataurl', '.webp': 'dataurl', '.json': 'json', '.bin': 'binary', '.vert': 'text', '.frag': 'text', '.glsl': 'text'};
+const loader = {'.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.json': 'json', '.bin': 'binary', '.vert': 'text', '.frag': 'text', '.glsl': 'text'};
 
 // What the page needs at run time.
 const files = scene => ['index.html', ...Object.keys(scene.scripts).map(name => name + '.js'), 'still.jpg', 'style.css'];

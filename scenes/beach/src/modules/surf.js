@@ -1,5 +1,6 @@
 import * as T from '../../../../libs/three/three.module.min.js'
 import {area,shore} from './layout.js'
+import {simple} from './settings.js'
 import {airflow,period} from './wind.js'
 import {swellGLSL} from './waves.js'
 import {pass} from './shared.js'
@@ -24,7 +25,7 @@ import picture from '../assets/surf/foam.webp'
 const fine={eco:{cell:.2,block:2,lead:2},high:{cell:.16,block:2,lead:2.5},ultra:{cell:.1,block:4,lead:2.5}},coarse={cell:.4,block:1}
 const history=32,rounds=2
 
-export async function surf({renderer,texture}){
+export async function surf({renderer,texture,settings}){
   const sheet=await texture(picture,{color:false,repeat:false})
   Object.assign(sheet,{flipY:false,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   const art=new T.WebGLRenderTarget(sheet.image.width,sheet.image.width,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
@@ -109,11 +110,13 @@ export async function surf({renderer,texture}){
       },
       dispose(){for(const target of [ground,water,water2,load,load2,push,push2,heaps])target.dispose()}}
   }
-  let sea,kind,layers,shown=false,now=0
-  function refine({name}){
-    if(kind===fine[name])return
+  let sea,kind,layers,grade,shown=false,now=0
+  // Simple water plays in the coarse tank of the lowest level.
+  function choose(){
+    const next=simple(settings,'water')?fine.eco:fine[grade]
+    if(kind===next)return
     const before=sea
-    kind=fine[name]
+    kind=next
     sea=tank(kind)
     sea.begin(before)
     before?.dispose()
@@ -126,8 +129,9 @@ export async function surf({renderer,texture}){
     const n=Math.max(1,Math.round((to-from)/pace))
     for(let i=0;i<n;i++)which.run(from+(to-from)*i/n,from+(to-from)*(i+1)/n)
   }
-  return {refine,
-    resize(){sea.floor()},
+  return {
+    refine({name}){grade=name;choose()},
+    resize(){choose();sea.floor()},
     seek(t){
       const rough=tank(coarse)
       rough.begin()

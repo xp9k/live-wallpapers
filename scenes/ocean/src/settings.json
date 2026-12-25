@@ -14,5 +14,17 @@
     "label": "Качество", "default": "auto",
     "options": {"auto": "Авто", "low": "Low", "medium": "Medium", "high": "High", "ultra": "Ultra"}
   },
+  "resolution": {
+    "label": "Разрешение", "only": "3d", "default": "full",
+    "options": {"full": "Полное", "medium": "Среднее (меньше нагрузка)", "low": "Низкое (ещё меньше нагрузка)"}
+  },
+  "edges": {
+    "label": "Края предметов", "only": "3d", "default": "smooth",
+    "options": {"smooth": "Сглаженные", "plain": "Без сглаживания (меньше нагрузка)"}
+  },
+  "water": {
+    "label": "Вода", "only": "3d", "default": "full",
+    "options": {"full": "Подробная", "simple": "Упрощённая (меньше нагрузка)"}
+  },
   "fps": {"label": "Частота кадров", "default": 30, "min": 15, "max": 60}
 }

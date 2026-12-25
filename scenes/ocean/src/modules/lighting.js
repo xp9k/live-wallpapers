@@ -1,5 +1,6 @@
 import * as T from '../../../../libs/three/three.module.min.js'
 import {daylight} from './daylight.js'
+import {sharpness} from './settings.js'
 import waves from '../shaders/waves.glsl'
 import vertex from '../shaders/caustics.vert'
 import fragment from '../shaders/caustics.frag'
@@ -7,7 +8,7 @@ import scatter from '../shaders/scatter.glsl'
 import mist from '../shaders/rays.frag'
 import post from '../shaders/godrays.frag'
 
-export function lighting(renderer,scene,camera,uniforms){
+export function lighting(renderer,scene,camera,uniforms,settings){
   const sky=new T.HemisphereLight(0xfffaf0,0x80c7df,2.1)
   scene.add(sky)
   const sun=new T.DirectionalLight(0xfff4db,2.65)
@@ -40,11 +41,14 @@ export function lighting(renderer,scene,camera,uniforms){
   })))
   rays.frustumCulled=screen.frustumCulled=focus.frustumCulled=false
   const ortho=new T.OrthographicCamera()
+  // Returns the share of the full resolution and whether edges are smooth at this size.
   function resize(level){
-    const scale=Math.min(devicePixelRatio,Math.sqrt(level.pixels/(innerWidth*innerHeight)))
+    const full=Math.min(devicePixelRatio,Math.sqrt(level.pixels/(innerWidth*innerHeight)))
+    const part=sharpness(settings,full*Math.min(innerWidth,innerHeight)),scale=full*part
     const w=Math.round(scale*innerWidth),h=Math.round(scale*innerHeight)
     renderer.setSize(w,h,false)
-    const samples=w*h<=2.4e6?Math.min(level.samples,renderer.capabilities.maxSamples):0
+    // The full size decides: smoothing that starts in a smaller picture would make it dearer.
+    const fine=w*h/(part*part)<=2.4e6,samples=fine?Math.min(level.samples,renderer.capabilities.maxSamples):0
     if(samples!==frame.samples){
       frame.dispose()
       frame.samples=samples
@@ -59,6 +63,7 @@ export function lighting(renderer,scene,camera,uniforms){
     const matrix=camera.projectionMatrix.elements
     params.viewSpan.value.set(2/matrix[0],2/matrix[5])
     params.pixel.value.set(1/w,1/h)
+    return {part,fine}
   }
   const projection=new T.Vector3()
   function shine(hour){

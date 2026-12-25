@@ -82,10 +82,13 @@ function spec({name, scenes}) {
   const relations = several
     ? names.map(key => scene(key).name).flatMap(old => [`Provides:       ${old} = %{version}-%{release}`, `Obsoletes:      ${old} <= %{version}-%{release}`])
     : ['Conflicts:      ' + common];
+  const versions = scenes.some(one => one.menus.keys.includes('mode'));
   const fields = {
     NAME: name, VERSION: version, TITLE: title, RELATIONS: relations.join('\n'),
     LICENSE: scenes.every(one => one.license) ? 'MIT' : 'LicenseRef-Unknown AND MIT',
-    ABOUT_EN: about('en'), ABOUT_RU: about('ru')
+    ABOUT_EN: about('en'), ABOUT_RU: about('ru'),
+    SETTINGS_EN: wrap((versions ? 'A light 2.5D version and other settings are' : 'Settings are') + ' available in the desktop wallpaper settings.'),
+    SETTINGS_RU: wrap((versions ? 'Лёгкая версия 2.5D и другие настройки' : 'Настройки') + ' доступны в параметрах обоев рабочего стола.')
   };
   return read('packaging/wallpaper.spec').toString().replace(/@([A-Z_]+)@/g, (_, key) => {
     if (!(key in fields)) throw new Error('No value for @' + key + '@ in the spec');

@@ -1,0 +1,14 @@
+{
+  "AppVersion": "2.0.6.1",
+  "Title": "New Year - Live Wallpaper",
+  "Thumbnail": "thumbnail.jpg",
+  "Preview": "preview.gif",
+  "Desc": "Живые обои: новогодняя комната, свет меняется по времени суток. В темноте горят ёлка, торшер и свечи, за окном идёт снег, у телевизора помехи, часы и календарь настоящие.",
+  "Author": "xp9k",
+  "License": "MIT",
+  "Contact": "https://github.com/xp9k/live-wallpapers",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": null,
+  "IsAbsolutePath": false
+}
