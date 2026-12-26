@@ -42,7 +42,7 @@
 
 ## Готовые файлы
 
-Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`:
+Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Тег `latest` всегда указывает на последний выпуск, после публикации его передвигает `.github/workflows/latest.yml`.
 
 | Система | Файл | Инструкция |
 |---|---|---|

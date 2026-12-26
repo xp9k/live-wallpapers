@@ -1,0 +1,27 @@
+# Keeps the tag "latest" on the commit of the newest release. Started by every published release,
+# drafts and pre-releases do not count. It can also be started by hand on the Actions page.
+name: Latest tag
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: latest-tag
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move the tag to the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          commit=$(gh api "repos/$GH_REPO/commits/tags/$version" --jq .sha)
+          if gh api "repos/$GH_REPO/git/ref/tags/latest" --silent; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$commit" -F force=true --silent
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref=refs/tags/latest -f sha="$commit" --silent
+          fi
+          echo "latest is $version, $commit"
