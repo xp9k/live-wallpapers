@@ -49,16 +49,21 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
     const scale=full*sharpness(settings,full*Math.min(width,height))*api.scale
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
-    light.resize(w,h,lighter(level,settings))
+    // The soft light keeps its size when only the scale changes: it would have to be made anew.
+    const soft=full*Math.min(1,Math.sqrt(level.soft/(width*height*full*full)))
+    light.resize(w,h,lighter(level,settings),Math.max(1,Math.round(width*soft)),Math.max(1,Math.round(height*soft)))
     frame(width,height)
   }
-  function draw(hour){
+  function draw(hour,looks){
     light.daytime(hour)
     for(const part of live)part.draw?.()
-    light.draw()
+    light.draw(looks)
   }
   const api={world,renderer,resize,step,draw,scale:1,
     get time(){return time},
+    get rough(){return light.rough},
+    // Draws a piece of the next picture; false when nothing is left but draw().
+    advance(hour){light.daytime(hour);return light.advance()},
     // Moves to a moment; the last seconds are played so that moving things settle naturally.
     seek(t,lead=4){
       const from=Math.max(0,t-lead)

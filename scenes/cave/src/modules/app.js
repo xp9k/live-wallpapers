@@ -64,13 +64,51 @@ async function start(){
     if(own!==attempt){scene?.dispose();return}
     if(!scene)return page.classList.remove('loading')
     // The window may have changed meanwhile.
-    scene.scale=1
-    scene.resize(innerWidth,innerHeight)
-    scene.draw(hourOfDay())
+    if(!await suit(scene,own)){scene.dispose();return}
     room=scene
     page.classList.replace('loading','ready')
     schedule()
   }catch(error){if(own===attempt)fail(error)}
+}
+// Gives the scene a resolution that the video card can keep up with before anything is shown: the
+// time of a small picture tells how large the next one may be, and both tell the rest.
+// False when the scene was closed meanwhile.
+async function suit(scene,own){
+  const breath=()=>new Promise(next=>setTimeout(next))
+  const size=async scale=>{
+    scene.scale=scale
+    scene.resize(innerWidth,innerHeight)
+    while(own===attempt&&scene.advance?.(hourOfDay())){finish(scene);await breath()}
+    if(own===attempt)scene.draw(hourOfDay())
+    return own===attempt
+  }
+  if(userPaused||hostPaused||document.hidden||reduced.matches)return size(1)
+  // Mean of ten pictures, ms: the 3D cave draws another strip in each.
+  const time=async scale=>{
+    if(!await size(scale))return NaN
+    finish(scene)
+    let sum=0
+    for(let i=0;i<10;i++){
+      const begun=performance.now()
+      scene.draw(hourOfDay())
+      finish(scene)
+      sum+=performance.now()-begun
+      await breath()
+      if(own!==attempt)return NaN
+    }
+    return sum/10
+  }
+  // The same limits as in judge() and limit().
+  const least=share()?Math.min(1,720*scene.scale/Math.min(canvas.width,canvas.height)):.5
+  const goal=(share()??.8)*1000/visible(),part=value=>Math.max(least,Math.min(1,value))
+  const small=await time(least)
+  // As if all the time went into pixels: the true scale is never smaller.
+  const first=part(least*Math.sqrt(goal/small))
+  if(first===least||own!==attempt)return own===attempt
+  const large=await time(first),pixels=(large-small)/(first*first-least*least),fixed=small-pixels*least*least
+  if(own!==attempt)return false
+  const scale=pixels>0?part(Math.sqrt(Math.max(0,goal-fixed)/pixels)):1
+  return Math.abs(scale-first)<.04||size(scale)
 }
 function close(){
   attempt++
@@ -110,6 +148,17 @@ function paint(){
 function fit(){
   room.resize(innerWidth,innerHeight)
   paint()
+  if(room.rough&&!running())ripen()
+}
+// A paused picture in a new size still gets all of its soft light.
+let ripening=0
+function ripen(){
+  cancelAnimationFrame(ripening)
+  ripening=requestAnimationFrame(()=>{
+    if(!room?.rough||running())return
+    guard(()=>room.draw(hourOfDay()))
+    ripen()
+  })
 }
 // The time between two pictures of the display: no higher rate can reach the eye. Single pictures
 // come some milliseconds early or late, so it is the lower quarter of thirty in a row that counts.
@@ -130,6 +179,8 @@ function tick(now){
   due+=1000/rate()
   if(due<now)due=now+1000/rate()
   guard(()=>{
+    // While the soft light is made anew, the times tell nothing.
+    if(room.rough){probe=now+1000;samples=[];mark=null}
     const measured=now>=probe&&(samples.length>0||doubtful(now))
     if(measured)finish()
     const started=performance.now()
@@ -143,8 +194,7 @@ function tick(now){
 }
 // Waits until the video card has drawn everything.
 const pixel=new Uint8Array(4)
-function finish(){
-  const {gl}=room
+function finish({gl}=room){
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
 }
 // The resolution follows the frames that really reach the screen. Every two seconds they are
@@ -166,9 +216,9 @@ function judge(cost,now){
   if(share())return limit(load,now)
   let scale=room.scale
   if(slow&&load>.85){
-    scale=Math.max(.5,scale*.85)
+    scale=Math.max(.5,scale*Math.min(.94,Math.sqrt(.8/load)))
     if(now<scaled+60000&&risen)patience=Math.min(patience*2,1800000)
-  }else if(!slow&&load<.88&&scale<1)scale=Math.min(1,scale/.85)
+  }else if(!slow&&load<.68&&scale<1)scale=Math.min(1,scale/.85)
   samples=[]
   mark=null
   probe=now+2000

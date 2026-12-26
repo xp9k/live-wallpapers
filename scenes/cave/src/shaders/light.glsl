@@ -2,7 +2,7 @@
 #include <beam>
 uniform highp sampler2D holeMap;  // direction and strength of the open sky seen by every pixel, summed
 uniform highp sampler2D nookMap;  // how open the near surroundings are, summed; g: distance
-uniform vec4 gathered;            // 1/number of sums, 1/size of the picture in pixels
+uniform vec4 gathered;            // 1/number of sums, pixels of the two summed pictures for one of this picture
 uniform vec3 skyHole;             // radiance of the sky above the hole, exposed
 uniform vec3 hole;
 uniform vec2 holeRadius;
@@ -41,7 +41,7 @@ float beamAt(vec3 at,vec3 n,float slope){
   return lit/float(taps)*openGap(at);
 }
 vec4 gatherMoving(out float open){
-  ivec2 at=ivec2(gl_FragCoord.xy+strip),last=textureSize(nookMap,0)-1;
+  ivec2 at=ivec2((gl_FragCoord.xy+strip)*gathered.yz),last=textureSize(nookMap,0)-1;
   float far=1./gl_FragCoord.w;
   // A plant takes the light of its wider surroundings at about its distance.
   vec4 sum=vec4(0.);float all_=1e-4;open=0.;
@@ -59,19 +59,36 @@ vec4 gatherMoving(out float open){
 // The two gathered pictures hold the solid things without soft edges. A pixel is used when its
 // distance fits this surface; beside edges and in narrow gaps the fitting neighbours are mixed,
 // each by how well it fits, so there is always an answer.
+// They have a size of their own: a larger picture mixes the four pixels around, a smaller one
+// takes the nearest.
 vec4 gather(out float open){
-  ivec2 at=ivec2(gl_FragCoord.xy+strip),last=textureSize(nookMap,0)-1;
+  vec2 spot=(gl_FragCoord.xy+strip)*gathered.yz;
+  ivec2 at=ivec2(spot),last=textureSize(nookMap,0)-1;
   float far=1./gl_FragCoord.w;
-  vec2 lean=clamp(vec2(dFdx(far),dFdy(far)),-.02*far,.02*far);
+  vec2 lean=clamp(vec2(dFdx(far),dFdy(far)),-.02*far,.02*far)/gathered.yz;
   float slack=.0012*far+.6*(abs(lean.x)+abs(lean.y));
-  vec2 nook=texelFetch(nookMap,at,0).rg*gathered.x;
-  vec4 sum=texelFetch(holeMap,at,0)*gathered.x;
-  float all_=1.;
-  open=nook.r;
-  if(abs(nook.g-far)>slack){sum=vec4(0.);all_=0.;open=0.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
+  vec4 sum=vec4(0.);
+  float all_=0.;
+  open=0.;
+  if(gathered.y>.999){
+    vec2 nook=texelFetch(nookMap,at,0).rg*gathered.x;
+    if(abs(nook.g-far-dot(lean,vec2(at)+.5-spot))<=slack){sum=texelFetch(holeMap,at,0)*gathered.x;open=nook.r;all_=1.;}
+  }else{
+    ivec2 low=ivec2(floor(spot-.5));
+    vec2 f=spot-.5-vec2(low);
+    for(int i=0;i<4;i++){
+      ivec2 o=ivec2(i&1,i>>1),p=clamp(low+o,ivec2(0),last);
+      vec2 other=texelFetch(nookMap,p,0).rg*gathered.x,part=mix(1.-f,f,vec2(o));
+      float m=(other.g-far-dot(lean,vec2(p)+.5-spot))/slack,w=part.x*part.y/(1.+m*m*m*m);
+      sum+=texelFetch(holeMap,p,0)*gathered.x*w;
+      open+=other.r*w;
+      all_+=w;
+    }
+  }
+  if(all_<.3){sum=vec4(0.);all_=0.;open=0.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
     ivec2 o=ivec2(x,y),p=clamp(at+o,ivec2(0),last);
     vec2 other=texelFetch(nookMap,p,0).rg*gathered.x;
-    float m=(other.g-far-dot(lean,vec2(o)))/slack,w=1./((1.+m*m*m*m)*(1.+float(x*x+y*y)));
+    float m=(other.g-far-dot(lean,vec2(at+o)+.5-spot))/slack,w=1./((1.+m*m*m*m)*(1.+float(x*x+y*y)));
     sum+=texelFetch(holeMap,p,0)*gathered.x*w;
     open+=other.r*w;
     all_+=w;

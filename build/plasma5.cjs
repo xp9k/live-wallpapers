@@ -9,7 +9,7 @@ const versions = {'QtQuick': '2.15', 'QtQuick.Window': '2.15', 'QtQuick.Controls
 
 function toPlasma5(plugin) {
   const ui = path.join(plugin, 'contents/ui');
-  for (const name of ['main.qml', 'Scene.qml', 'config.qml']) {
+  for (const name of ['main.qml', 'Scene.qml', 'SettingsDialog.qml', 'config.qml']) {
     const file = path.join(ui, name);
     let qml = fs.readFileSync(file, 'utf8')
       .replace(/^import (Qt[\w.]+)$/gm, (line, module) => {
@@ -23,6 +23,8 @@ function toPlasma5(plugin) {
         .replace('WallpaperItem {\n    id: wallpaper', 'Item {\n    id: root')
         .replace(/\bwallpaper\.(?!configuration\b)/g, 'root.');
     }
+    // The settings page of Plasma 5 has margins of its own.
+    if (name === 'SettingsDialog.qml') qml = qml.replace('property int margin: 8', 'property int margin: 0');
     fs.writeFileSync(file, qml);
   }
   const metadataPath = path.join(plugin, 'metadata.json');

@@ -18,7 +18,8 @@ const {smoothstep}=T.MathUtils
 //
 // The rock and the furniture never move and neither does the eye. So the costly part of the light,
 // the soft light of the sky that falls through the hole and the shade of nooks, is gathered once
-// for every pixel over some dozens of frames and then stays. The beam has a depth map
+// for every pixel over some dozens of frames and then stays, also when the picture gets another
+// resolution: it has a size of its own. The beam has a depth map
 // that is drawn again when sun or moon have moved by a hair. The light that the beam throws back
 // from what it falls on comes from the transfer made by build/bake.
 export function lighting(renderer,scene,camera,settings){
@@ -38,6 +39,7 @@ export function lighting(renderer,scene,camera,settings){
   const strip=picture({depthBuffer:true,resolveDepthBuffer:false,format:T.RGBFormat,internalFormat:'R11F_G11F_B10F',minFilter:near,magFilter:near})
   const rounds=Array.from({length:3},()=>picture({format:T.RGBFormat,internalFormat:'R11F_G11F_B10F',minFilter:near,magFilter:near}))
   const still=deep()                              // depth of all that stands still
+  const stand=deep()                              // the same in the size of the soft light
   const holeSum=picture({minFilter:near,magFilter:near})
   const nookSum=picture({format:T.RGFormat,minFilter:near,magFilter:near})
   const airs=[picture(),picture()]
@@ -51,9 +53,10 @@ export function lighting(renderer,scene,camera,settings){
   const pass=(fragmentShader,uniforms,options={})=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader,uniforms,depthTest:false,depthWrite:false,...options})
   const add={blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,transparent:true}
   const shared={depthMap:{value:still.depthTexture},unproject:{value:new T.Matrix4()},cameraWorld:{value:camera.matrixWorld},eye:{value:new T.Vector3()},turn:{value:0}}
-  const holePass=pass(common+holeFrag,{...shared,holeDepth:{value:holeDepth.depthTexture},holeView:{value:new T.Matrix4()},
+  const soft={...shared,depthMap:{value:stand.depthTexture}}
+  const holePass=pass(common+holeFrag,{...soft,holeDepth:{value:holeDepth.depthTexture},holeView:{value:new T.Matrix4()},
     holeRange:{value:new T.Vector2(.12,14)},lampAt:{value:new T.Vector3()},area:{value:1}},add)
-  const nookPass=pass(common+nookFrag,{...shared,lens:{value:new T.Vector4()},shift:{value:new T.Vector2()},reach:{value:.75}},add)
+  const nookPass=pass(common+nookFrag,{...soft,lens:{value:new T.Vector4()},shift:{value:new T.Vector2()},reach:{value:.75}},add)
   const airPass=pass(common+airFrag.replace('#include <beam>',()=>'#define AIR_STEPS 4\n'+beam),{...shared,...lit,past:{value:null},keep:{value:0},haze:{value:.05},shaft:{value:1},hours:{value:0}})
   const shrink=pass(shrinkFrag,{map:{value:null},pixel:{value:new T.Vector2()},first:{value:0}})
   const spread=pass(spreadFrag,{map:{value:null},pixel:{value:new T.Vector2()},share:{value:.5}},{...add,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor})
@@ -129,6 +132,8 @@ export function lighting(renderer,scene,camera,settings){
 
   const night={value:0},exposure={value:1}
   let turn_=0,whole=true,same=true
+  let begun=0                                     // strips of a whole new round that are there
+  const anew=()=>{whole=true;begun=0}
   let last=null,fresh=true,clean=false,bright=0,bodyName=''
   let wanted=0
   // The light changes only between two rounds of strips, so that a picture never mixes two moments.
@@ -152,7 +157,7 @@ export function lighting(renderer,scene,camera,settings){
       const mean=bounce.solve(day?hour:(hour+12)%24,force,sky,fill)
       exposure.value=.365*Math.pow(mean+.00001,-.80)*(1+1.75*smoothstep(-sun.y,0,.3))*settings.light
       bounce.spread(exposure.value,last===null||Math.abs(hour-last)>.02||bright!==settings.light)
-      if(last===null||Math.abs(hour-last)>.02)fresh=whole=true
+      if(last===null||Math.abs(hour-last)>.02){fresh=true;anew()}
       last=hour;bright=settings.light
     }
     lit.bodyLight.value.set(...force).multiplyScalar(exposure.value)
@@ -162,23 +167,33 @@ export function lighting(renderer,scene,camera,settings){
   }
 
   let level={samples:4,shadow:2048,strips:4},width=1,height=1,sums=0,population=0,frames=0
-  const target=()=>level.gather??128
+  let stale=true,ripening=0                       // the depth is out of date; pictures until the last look is seen
+  let most=Infinity
+  const target=()=>Math.min(level.gather??128,most)
   const pose=new T.Matrix4(),lens=new T.Matrix4(),holeEye=new T.PerspectiveCamera(140,1,.12,14)
   holeEye.up.set(0,0,-1)
-  function resize(w,h,next){
+  // softW, softH: size of the soft light.
+  function resize(w,h,next,softW=w,softH=h){
+    // Finer objects have another depth and other nooks.
+    if(next.mesh!==level.mesh||next.rock!==level.rock){stale=true;sums=0}
     level=next
     if(frame.samples!==next.samples)for(const map of [frame,strip]){map.dispose();map.samples=next.samples}
     if(w!==width||h!==height){
       width=w;height=h
-      for(const map of [frame,still,holeSum,nookSum,...rounds])map.setSize(w,h)
+      for(const map of [frame,still,...rounds])map.setSize(w,h)
       glows.forEach((map,i)=>map.setSize(Math.max(1,w>>i+1),Math.max(1,h>>i+1)))
+      stale=true
+    }
+    if(stand.width!==softW||stand.height!==softH){
+      for(const map of [stand,holeSum,nookSum])map.setSize(softW,softH)
       sums=0
     }
+    lit.gathered.value.y=softW/w;lit.gathered.value.z=softH/h
     const part=(h>1600?3:2)*next.haze,wide=Math.ceil(w/part),high=Math.ceil(h/part)
     if(airs[0].width!==wide||airs[0].height!==high){for(const map of airs)map.setSize(wide,high);fresh=true}
     lit.taps.value=next.taps
     strip.setSize(w,Math.ceil(h/next.strips))
-    turn_=0;whole=true
+    turn_=0;anew()
     if(bodyDepth.width!==next.shadow){
       bodyDepth.setSize(next.shadow,next.shadow);movingDepth.setSize(next.shadow/2,next.shadow/2)
       castAgain=true
@@ -207,31 +222,38 @@ export function lighting(renderer,scene,camera,settings){
     run(nookPass,nookSum)
     sums++
   }
-  // Adds a few looks; true while more are to come.
-  function gather(some=sums?6:24){
+  // Adds a few looks; true while more are to come. A look costs as much as a small picture: many at
+  // once would stop the whole desktop, which is drawn by the same video card.
+  function gather(some=sums?1:4){
     camera.updateMatrixWorld()
     const count=scene.children.length
     if(!pose.equals(camera.matrixWorld)||!lens.equals(camera.projectionMatrix)||count!==population){
-      sums=0
+      sums=0;stale=true
       pose.copy(camera.matrixWorld);lens.copy(camera.projectionMatrix);population=count
+    }
+    if(stale){
+      cast(camera,still,standing)
+      shared.unproject.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
+      shared.eye.value.setFromMatrixPosition(camera.matrixWorld)
+      stale=false
     }
     if(sums>=target())return false
     if(!sums){
       const cave=scene.children.some(part=>part.name==='cave'||part.name==='vault')
       lit.gap.value.set(...hole.at,cave?0:hole.radius[0]);lit.gapDepth.value=hole.radius[1]
-      castAgain=fresh=whole=true
-      cast(camera,still,standing)
-      shared.unproject.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
-      shared.eye.value.setFromMatrixPosition(camera.matrixWorld)
+      castAgain=fresh=true;anew()
+      cast(camera,stand,standing)
       const m=camera.projectionMatrix.elements
-      nookPass.uniforms.lens.value.set(1/m[0],1/m[5],1/width,1/height)
+      nookPass.uniforms.lens.value.set(1/m[0],1/m[5],1/stand.width,1/stand.height)
       nookPass.uniforms.shift.value.set(m[8],m[9])
       for(const map of [holeSum,nookSum]){renderer.setRenderTarget(map);renderer.setClearColor(0,0);renderer.clear()}
     }
     renderer.autoClear=false
     for(let i=0;i<some&&sums<target();i++)sum()
     renderer.autoClear=true
-    lit.gathered.value.set(1/sums,1/width,1/height,0)
+    lit.gathered.value.x=1/sums
+    // Up to three rounds of strips pass until the last look is in the picture.
+    ripening=3*level.strips
     return sums<target()
   }
   lit.holeMap.value=holeSum.texture
@@ -295,6 +317,7 @@ export function lighting(renderer,scene,camera,settings){
   function part(i,into){
     const h=strip.height,from=i*h
     lensNow.copy(camera.projectionMatrix)
+    trim(from/height*2-1,(from+h)/height*2-1)
     cut.set(1,0,0,0, 0,height/h,0,(height-2*from-h)/h, 0,0,1,0, 0,0,0,1)
     camera.projectionMatrix.premultiply(cut)
     lit.strip.value.set(0,from)
@@ -302,6 +325,7 @@ export function lighting(renderer,scene,camera,settings){
     renderer.setRenderTarget(strip)
     renderer.render(scene,camera)
     show(true)
+    trim()
     camera.projectionMatrix.copy(lensNow)
     into.viewport.set(0,from,width,h)
     renderer.autoClear=false
@@ -309,6 +333,20 @@ export function lighting(renderer,scene,camera,settings){
     renderer.autoClear=true
     into.viewport.set(0,0,width,height)
     lit.strip.value.set(0,0)
+  }
+  // The great skin of the cave is sorted from the bottom of the picture to its top (cave.js). A strip
+  // draws only the bands that it touches. That holds for the lens of the picture alone.
+  const home=camera.position.clone()
+  function trim(low,high){
+    const whole_=low===undefined||!camera.position.equals(home)||camera.quaternion.w!==1,m=camera.projectionMatrix.elements
+    for(const part of scene.children)for(const {geometry,visible} of part.userData.banded??[]){
+      if(!visible)continue
+      if(whole_){geometry.setDrawRange(0,Infinity);continue}
+      const {starts,lows,highs}=geometry.userData.bands,from=(low+m[9])/m[5],to=(high+m[9])/m[5]
+      let first=Infinity,last=0
+      lows.forEach((l,i)=>{if(l<=to&&highs[i]>=from){first=Math.min(first,starts[i]);last=Math.max(last,starts[i+1])}})
+      geometry.setDrawRange(first<last?first:0,Math.max(0,last-first))
+    }
   }
   // Hides the moving or the standing things until the next call with true.
   const away=[]
@@ -319,7 +357,7 @@ export function lighting(renderer,scene,camera,settings){
   function standingPicture(){
     const n=level.strips
     if(whole){
-      for(let i=0;i<n;i++)part(i,rounds[1])
+      while(begun<n)part(begun++,rounds[1])
       lay.uniforms.from.value=lay.uniforms.to.value=rounds[1].texture
       turn_=0;whole=false;same=true
     }
@@ -329,10 +367,21 @@ export function lighting(renderer,scene,camera,settings){
     lay.uniforms.share.value=(turn_+1)/n
     if(++turn_>=n){turn_=0;same=false;const old=rounds.shift();rounds.push(old)}
   }
-  function draw(){
+  // A new round costs as much as many pictures. Before a scene is shown its strips are drawn one by
+  // one, so that the desktop gets its turn between them. False when all are there. The looks come
+  // first: settings that arrive while the scene is built can ask for new ones.
+  function advance(){
+    if(gather()){renderer.setRenderTarget(null);return true}
+    shadows()
+    if(!whole||begun>=level.strips){renderer.setRenderTarget(null);return false}
+    part(begun++,rounds[1])
+    renderer.setRenderTarget(null)
+    return true
+  }
+  function draw(looks){
     renderer.info.reset()
     frames++
-    gather()
+    if(!gather(looks)&&ripening)ripening--
     shadows()
     bounce.step()
     standingPicture()
@@ -355,6 +404,10 @@ export function lighting(renderer,scene,camera,settings){
     while(gather(16));
     for(let i=0;i<40;i++){frames++;shadows();atmosphere()}
   }
-  return {night,sun,moon,exposure,sparks:lit.sparks,lit,skylight,frame,daytime,resize,draw,gather,settle,
-    set time(t){airPass.uniforms.hours.value=t},dispose(){}}
+  return {night,sun,moon,exposure,sparks:lit.sparks,lit,skylight,frame,daytime,resize,draw,advance,gather,settle,
+    set time(t){airPass.uniforms.hours.value=t},dispose(){},
+    // A slow video card makes do with fewer looks.
+    set most(looks){most=looks},
+    // How much of the soft light is there, 0..1, and whether all of it is in the picture.
+    get ripe(){return Math.min(1,sums/target())},get rough(){return sums<target()||ripening>0}}
 }

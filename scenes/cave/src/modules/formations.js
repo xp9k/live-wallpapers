@@ -32,7 +32,7 @@ export async function formations(world){
   const [material,{head,part,points,behind,far}]=await Promise.all([rock(world),body()]),object=new T.Group()
   let seed=4711
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-  const add=mesh=>{mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;object.add(mesh);return mesh}
+  const add=mesh=>{mesh.castShadow=mesh.receiveShadow=true;object.add(mesh);return mesh}
   for(const name of head.solids)add(new T.Mesh(solid(points(name+'P'),part(name+'I'),part(name+'S')),material))
 
   function hanging(rings,sides){

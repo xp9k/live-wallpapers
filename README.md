@@ -85,13 +85,13 @@ sh build/desktop.sh mos12 live-wallpapers beach cave ny ocean tlou  # снимк
 ```text
 build/            общая сборка и проверка
 packaging/        общий шаблон spec для RPM
-plasma/           общая оболочка для Plasma: показ страницы, автопауза
+plasma/           общая оболочка для Plasma: показ страницы, автопауза, окно настроек
 libs/three/       three.js r180 со своей лицензией MIT
 docs/mos.md       установка в MOS
 scenes/<сцена>/
   scene.cjs       описание сцены для сборки: имя пакета, файлы, меню, тексты
   src/            страница обоев: modules, shaders, assets
-  plasma/         метаданные и окно настроек
+  plasma/         метаданные
   docs/           инструкции и изображения
   build/          проверки сцены и подготовка текстур, моделей и слоёв 2.5D
 ```

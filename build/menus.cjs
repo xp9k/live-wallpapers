@@ -2,7 +2,7 @@
 // Settings of a scene for its hosts, made from the settings of the page itself.
 //   lively: LivelyProperties.json, engine: properties for Wallpaper Engine (optional),
 //   plasma: [name, type, default] of every saved setting, keys: those the page receives,
-//   script: what the settings dialog of Plasma (config.qml) reads.
+//   script: what the settings dialog of Plasma (plasma/SettingsDialog.qml) reads.
 const type = {string: 'String', number: 'Double', boolean: 'Bool'};
 
 // Lists about what the scene shows, for the scenes that have them: name and a text for every value.
@@ -28,68 +28,91 @@ const only3d = {
 // Lively cannot hide a setting: its name says where it works.
 const marked = text => text + ' (только 3D)';
 
+// Tabs of the settings dialog of Plasma, the same in every scene. A setting that is in neither list
+// is about the scene itself and stands on the tab between them.
+const light = ['timeMode', 'hour', 'sunrise', 'moon', 'clouds', 'light'];
+const drawing = ['quality', 'load', 'resolution', 'edges', 'water', 'haze', 'shadows', 'refresh', 'corals', 'fps', 'paused', 'autoPause'];
+// What plasma/SettingsDialog.qml reads: the tabs and a row for every setting.
+function dialog(settings) {
+  const rows = Object.fromEntries(Object.entries(settings).map(([key, item]) =>
+    // The value stands beside its slider: no need for the notes in brackets.
+    [key, {...item, label: item.label.replace(/ \(.*\)$/, ''), ...item.label.endsWith('(%)') && {percent: true}}]));
+  rows.autoPause = {label: 'Автопауза', note: 'Когда экран закрыт развёрнутым окном', default: true};
+  const own = Object.keys(rows).filter(key => key !== 'mode' && !light.includes(key) && !drawing.includes(key));
+  const tabs = Object.entries({'Время и свет': light, 'Сцена': own, 'Отрисовка': drawing});
+  return {rows, tabs: tabs.map(([name, keys]) => ({name, keys: keys.filter(key => rows[key])}))};
+}
+// The time of day has one row: hours and minutes. "apart": the minutes are a setting of their own.
+const clock = apart => ({label: 'Точное время', apart});
+
+// A menu of Lively or Wallpaper Engine from a schema, see fromSchema.
+const table = (schema, list, flag, title, extra) => Object.fromEntries(Object.entries(schema).map(([key, item], order) => {
+  if (item.options) return [key, list(item, order)];
+  if (typeof item.default === 'boolean') return [key, {...extra(item, order), type: flag, text: title(item), value: item.default}];
+  return [key, {...extra(item, order), type: 'slider', text: title(item), min: item.min, max: item.max, step: 1, value: item.default}];
+}));
+const chosen = item => Object.keys(item.options).indexOf(item.default);
+// A name that ends with a note in brackets takes the mark into them.
+const title = ({only, label}) => !only ? label : label.endsWith(')') ? label.slice(0, -1) + '; только 3D)' : marked(label);
+const lively = schema => table(schema, item => ({type: 'dropdown', text: title(item), items: Object.values(item.options), value: chosen(item)}),
+  'checkbox', title, () => ({}));
+
 // Scenes with "defaults" and "ranges" in src/modules/settings.js.
 function fromRanges({defaults, ranges, choices}, spatial) {
-  const dropdown = (key, text, items, values) => ({type: 'dropdown', text, items, value: values.indexOf(defaults[key])});
-  // Lively has whole numbers only: percentages, and hours and minutes apart for the time of day.
-  const slider = (key, text, scale = 1) => ({type: 'slider', text, min: Math.round(ranges[key][0] * scale),
-    max: Math.round(ranges[key][1] * scale), step: 1, value: Math.round(defaults[key] * scale)});
-  const known = table => Object.entries(table).filter(([key]) => choices[key]), own = known(only3d), shown = known(lists);
-  const pick = (key, text, names) => dropdown(key, text, choices[key].map(value => names[value]), choices[key]);
-  const items = table => Object.fromEntries(table.map(([key, [text, names]]) =>
-    [key, {text, values: choices[key], items: choices[key].map(value => names[value])}]));
+  // The same schema as in fromSchema, of the settings that this scene has.
+  const list = (key, label, names, only) => choices[key] && {[key]: {label, ...only && {only}, default: defaults[key],
+    options: Object.fromEntries(choices[key].map(value => [value, names[value]]))}};
+  // Whole numbers only, Lively has no others: percentages, and hours and minutes apart for the time of
+  // day. "scale": how many times larger they are than the saved ones.
+  const slider = (key, label, scale = 1) => ranges[key] && {[key]: {label, default: Math.round(defaults[key] * scale),
+    min: Math.round(ranges[key][0] * scale), max: Math.round(ranges[key][1] * scale), ...scale !== 1 && {scale}}};
+  const all = (names, only) => Object.assign({}, ...Object.entries(names).map(([key, [label, options]]) => list(key, label, options, only)));
+  const version = list('mode', 'Версия сцены', {'3d': `3D (${spatial})`, '2.5d': '2.5D (лёгкая, меньше нагрузка)'});
+  const time = list('timeMode', 'Время суток', {auto: 'По часам компьютера', manual: 'Вручную', cycle: 'Сутки за 2 минуты'});
+  const rest = {
+    ...slider('sunrise', 'Где восходит солнце (0 впереди, 90 справа, 180 сзади, 270 слева)'),
+    ...all(lists),
+    ...slider('fireflies', 'Светлячки ночью'),
+    ...slider('wind', 'Сила ветра (%)', 100),
+    ...slider('waves', 'Волны (%)', 100),
+    ...slider('snow', 'Снег за окном (%)', 100),
+    ...slider('tv', 'Помехи телевизора (%)', 100),
+    ...slider('twinkle', 'Мерцание гирлянды и мишуры (%)', 100),
+    ...slider('light', 'Яркость (%)', 100),
+    ...slider('dust', 'Количество пыли (%)', 100),
+    ...list('quality', 'Качество', {eco: 'Экономичное', high: 'Высокое', ultra: 'Ультра'}),
+    ...all(only3d, '3d'),
+    ...slider('fps', 'Частота кадров (FPS)'),
+    paused: {label: 'Пауза анимации', default: false}
+  };
   return {
-    lively: {
-      // Not every scene has two versions.
-      ...choices.mode && {mode: dropdown('mode', 'Версия сцены', [`3D (${spatial})`, '2.5D (лёгкая, меньше нагрузка)'], ['3d', '2.5d'])},
-      timeMode: dropdown('timeMode', 'Время суток', choices.timeMode.map(mode =>
-        ({auto: 'По часам компьютера', manual: 'Вручную', cycle: 'Сутки за 2 минуты'})[mode]), choices.timeMode),
-      hours: {type: 'slider', text: 'Вручную: часы', min: 0, max: 23, step: 1, value: Math.floor(defaults.hour)},
-      minutes: {type: 'slider', text: 'Вручную: минуты', min: 0, max: 59, step: 1, value: Math.round(defaults.hour % 1 * 60)},
-      ...ranges.sunrise && {sunrise: slider('sunrise', 'Где восходит солнце (0 впереди, 90 справа, 180 сзади, 270 слева)')},
-      ...Object.fromEntries(shown.map(([key, [text, names]]) => [key, pick(key, text, names)])),
-      ...ranges.fireflies && {fireflies: slider('fireflies', 'Светлячки ночью')},
-      ...ranges.wind && {wind: slider('wind', 'Сила ветра (%)', 100)},
-      ...ranges.waves && {waves: slider('waves', 'Волны (%)', 100)},
-      ...ranges.snow && {snow: slider('snow', 'Снег за окном (%)', 100)},
-      ...ranges.tv && {tv: slider('tv', 'Помехи телевизора (%)', 100)},
-      ...ranges.twinkle && {twinkle: slider('twinkle', 'Мерцание гирлянды и мишуры (%)', 100)},
-      light: slider('light', 'Яркость (%)', 100),
-      ...ranges.dust && {dust: slider('dust', 'Количество пыли (%)', 100)},
-      quality: dropdown('quality', 'Качество', ['Экономичное', 'Высокое', 'Ультра'], ['eco', 'high', 'ultra']),
-      ...Object.fromEntries(own.map(([key, [text, names]]) => [key, pick(key, marked(text), names)])),
-      fps: slider('fps', 'Частота кадров (FPS)'),
-      paused: {type: 'checkbox', text: 'Пауза анимации', value: false}
-    },
+    lively: lively({
+      ...version, ...time,
+      hours: {label: 'Вручную: часы', default: Math.floor(defaults.hour), min: 0, max: 23},
+      minutes: {label: 'Вручную: минуты', default: Math.round(defaults.hour % 1 * 60), min: 0, max: 59},
+      ...rest
+    }),
     plasma: Object.entries({...defaults, paused: false, autoPause: true}).map(([key, value]) => [key, type[typeof value], value]),
     keys: Object.keys(defaults),
-    script: {defaults, ranges, only3d: items(own), ...shown.length && {lists: items(shown)}}
+    script: dialog({...version, ...time, hour: clock(false), ...rest})
   };
 }
 
 // Scenes described by src/settings.json. "only" names the version of the scene that knows a setting.
 function fromSchema(schema) {
-  const table = (list, flag, title, extra) => Object.fromEntries(Object.entries(schema).map(([key, item], order) => {
-    if (item.options) return [key, list(item, order)];
-    if (typeof item.default === 'boolean') return [key, {...extra(item, order), type: flag, text: title(item), value: item.default}];
-    return [key, {...extra(item, order), type: 'slider', text: title(item), min: item.min, max: item.max, step: 1, value: item.default}];
-  }));
-  // A name that ends with a note in brackets takes the mark into them.
-  const title = ({only, label}) => !only ? label : label.endsWith(')') ? label.slice(0, -1) + '; только 3D)' : marked(label);
   // Shown unless another version is chosen.
   const condition = item => item.only && {condition: Object.keys(schema.mode.options).filter(mode => mode !== item.only)
     .map(mode => `mode.value != ${Object.keys(schema.mode.options).indexOf(mode)}`).join(' && ')};
-  const chosen = item => Object.keys(item.options).indexOf(item.default);
   // No parallax: the desktop icon layer of Plasma keeps the mouse from the wallpaper.
-  const shown = Object.entries(schema).filter(([key]) => key !== 'parallax');
+  const {parallax, ...shown} = schema, {hour, minute, ...rest} = shown;
   return {
-    lively: table(item => ({type: 'dropdown', text: title(item), items: Object.values(item.options), value: chosen(item)}), 'checkbox', title, () => ({})),
-    engine: table((item, order) => ({order, type: 'combo', text: item.label, value: chosen(item), ...condition(item),
+    lively: lively(schema),
+    engine: table(schema, (item, order) => ({order, type: 'combo', text: item.label, value: chosen(item), ...condition(item),
       options: Object.values(item.options).map((label, value) => ({label, value}))}), 'bool', item => item.label,
       (item, order) => ({order, ...condition(item)})),
-    plasma: [...shown.map(([key, item]) => [key, typeof item.default === 'number' ? 'Int' : type[typeof item.default], item.default]), ['autoPause', 'Bool', true]],
-    keys: shown.map(([key]) => key),
-    script: {schema}
+    plasma: [...Object.entries(shown).map(([key, item]) => [key, typeof item.default === 'number' ? 'Int' : type[typeof item.default], item.default]), ['autoPause', 'Bool', true]],
+    keys: Object.keys(shown),
+    script: dialog({...rest, hour: clock(true)})
   };
 }
 module.exports = {fromRanges, fromSchema};

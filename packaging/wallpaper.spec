@@ -70,6 +70,13 @@ done
 %{wallpapers}/*
 
 %changelog
+* Sat Dec 26 2026 xp9k (https://github.com/xp9k) - 2.4.1-1
+- Cave: the 3D version no longer stops the whole desktop at the start and after a change of the
+  resolution. The light is prepared in short pieces, and the first picture already has a
+  resolution that the graphics card can keep up with.
+- The settings dialog is the same in all scenes, with tabs for time and light, the scene and
+  the drawing. Settings of the 3D version are hidden for 2.5D. Saved settings are kept.
+
 * Fri Dec 25 2026 xp9k (https://github.com/xp9k) - 2.4.0-1
 - Ocean Paradise: the 3D version is a new reef with real geometry: grown corals, sea fans,
   anemones, ten kinds of fish, waves seen from below, sun rays and light on the sand.

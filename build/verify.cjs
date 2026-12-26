@@ -41,7 +41,7 @@ function checkPackage({name, scenes}, zips) {
       const plugin = path.join(source, 'wallpapers', one.id), web = page.files(one);
       const text = file => fs.readFileSync(path.join(plugin, file), 'utf8');
       const contents = ['contents/config/main.xml', 'contents/ui/Scene.qml', 'contents/ui/SceneConfig.js',
-        'contents/ui/config.qml', 'contents/ui/main.qml', ...web.map(file => 'contents/web/' + file), 'metadata.json'].sort();
+        'contents/ui/SettingsDialog.qml', 'contents/ui/config.qml', 'contents/ui/main.qml', ...web.map(file => 'contents/web/' + file), 'metadata.json'].sort();
       assert.deepEqual(list(plugin), contents);
       for (const file of contents) assert.ok(fs.statSync(path.join(plugin, file)).size, `Empty ${target} entry: ${file}`);
       for (const file of web) {
@@ -55,7 +55,14 @@ function checkPackage({name, scenes}, zips) {
       // The dialog of Plasma writes only to properties that exist.
       const dialog = [...text('contents/ui/config.qml').matchAll(/property \w+ cfg_(\w+)/g)].map(m => m[1]).sort();
       assert.deepEqual(dialog, checksOf(one).saved.map(entry => entry.split(' ')[0]).sort(), 'Settings dialog of ' + one.title);
-      const imports = ['main', 'Scene', 'config'].flatMap(file => text(`contents/ui/${file}.qml`).match(/^import (Qt|org).*$/gm));
+      // The same tabs in every scene, with one place for every setting. The version stands above them,
+      // the minutes next to the hour.
+      const {rows, tabs} = new Function(text('contents/ui/SceneConfig.js').replace('.pragma library', '') + 'return {rows, tabs};')();
+      assert.deepEqual(tabs.map(tab => tab.name), ['Время и свет', 'Сцена', 'Отрисовка']);
+      const placed = tabs.flatMap(tab => tab.keys);
+      assert.deepEqual([...placed, ...['mode', 'minute'].filter(key => dialog.includes(key))].sort(), dialog, 'Tabs of ' + one.title);
+      assert.ok(tabs.every(tab => tab.keys.length) && placed.every(key => rows[key].label), 'Rows of ' + one.title);
+      const imports = ['main', 'Scene', 'SettingsDialog', 'config'].flatMap(file => text(`contents/ui/${file}.qml`).match(/^import (Qt|org).*$/gm));
       assert.ok(imports.every(line => / \d+\.\d+/.test(line) === (target === 'mos12')), `${target} imports: ${imports}`);
       assert.equal(/WallpaperItem/.test(text('contents/ui/main.qml')), target === 'mos13');
     }
