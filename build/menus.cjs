@@ -11,7 +11,8 @@ const lists = {
   moon: ['Луна', {new: 'Новолуние (луны нет)', young: 'Молодой месяц (вечером до 21:00)', half: 'Половина, растёт (до полуночи)',
     large: 'Почти полная, растёт (до 3:00)', full: 'Полная (всю ночь)', waning: 'Почти полная, убывает (с 21:00)',
     last: 'Половина, убывает (с полуночи)', old: 'Старый месяц (с 3:00 до рассвета)'}],
-  clouds: ['Облака', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много', most: 'Почти всё небо'}]
+  clouds: ['Облака', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много', most: 'Почти всё небо'}],
+  animals: ['Животные', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много'}]
 };
 // Settings that only the 3D version knows, each scene has some of them: name and a text for every
 // value. They say what the user sees, not numbers.
@@ -68,7 +69,8 @@ function fromRanges({defaults, ranges, choices}, spatial) {
     min: Math.round(ranges[key][0] * scale), max: Math.round(ranges[key][1] * scale), ...scale !== 1 && {scale}}};
   const all = (names, only) => Object.assign({}, ...Object.entries(names).map(([key, [label, options]]) => list(key, label, options, only)));
   const version = list('mode', 'Версия сцены', {'3d': `3D (${spatial})`, '2.5d': '2.5D (лёгкая, меньше нагрузка)'});
-  const time = list('timeMode', 'Время суток', {auto: 'По часам компьютера', manual: 'Вручную', cycle: 'Сутки за 2 минуты'});
+  const time = list('timeMode', 'Время суток', {auto: 'По часам компьютера', manual: 'Вручную', cycle: 'Сутки за 2 минуты',
+    day5: 'Сутки за 5 минут', day10: 'Сутки за 10 минут', day30: 'Сутки за 30 минут'});
   const rest = {
     ...slider('sunrise', 'Где восходит солнце (0 впереди, 90 справа, 180 сзади, 270 слева)'),
     ...all(lists),

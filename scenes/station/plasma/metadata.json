@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.xp9k.station",
+    "Name": "Station - Live Wallpaper",
+    "Description": "An abandoned country station in anime style: ivy and grass in the wind, clouds over the valley, small animals, a moonlit night with fireflies.",
+    "Description[ru]": "Заброшенная станция в стиле аниме: плющ и трава на ветру, облака над долиной, мелкие звери, лунная ночь со светлячками.",
+    "Authors": [{"Name": "xp9k", "Website": "https://github.com/xp9k"}],
+    "Website": "https://github.com/xp9k/live-wallpapers",
+    "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

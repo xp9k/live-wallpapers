@@ -1,8 +1,14 @@
 # Live Wallpapers
 
-Живые обои на WebGL 2 для Windows (Lively Wallpaper), MOS 12 (KDE Plasma 5) и MOS 13 (KDE Plasma 6). Свет в каждой сцене следует часам компьютера, у каждой, кроме New Year, есть трёхмерная версия и лёгкая 2.5D. Интернет для работы не нужен.
+Живые обои на WebGL 2 для Windows (Lively Wallpaper), MOS 12 (KDE Plasma 5) и MOS 13 (KDE Plasma 6). Свет в каждой сцене следует часам компьютера, у каждой, кроме New Year и Station, есть трёхмерная версия и лёгкая 2.5D. Интернет для работы не нужен.
 
 На анимациях полные сутки, от полудня до полудня, за 12 секунд.
+
+### Station - Live Wallpaper
+
+Заброшенная станция в стиле аниме: плющ и трава на ветру, облака над долиной, лунная ночь со светлячками. По платформе гуляют кошка и сиба-ину, между путями пасутся кролики, а ночью к старым рельсам приходит лиса со светящимися глазами. [scenes/station](scenes/station)
+
+![Station: сутки за 12 секунд](scenes/station/docs/preview.gif)
 
 ### Beach - Live Wallpaper
 
@@ -40,7 +46,7 @@
 
 | Система | Файл | Инструкция |
 |---|---|---|
-| Windows | `beach-wallpaper-win-<версия>.zip`, `cave-wallpaper-win-<версия>.zip`, `ny-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
+| Windows | `beach-wallpaper-win-<версия>.zip`, `cave-wallpaper-win-<версия>.zip`, `ny-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `station-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
 | MOS 12 | `live-wallpapers-<версия>-1.mos12.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
 | MOS 13 | `live-wallpapers-<версия>-1.mos13.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
 
@@ -60,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File build/build.ps1
 
 | Команда | Результат |
 |---|---|
-| `build/build.ps1` | пять ZIP и общий RPM для MOS 12 и MOS 13 |
+| `build/build.ps1` | шесть ZIP и общий RPM для MOS 12 и MOS 13 |
 | `build/build.ps1 -Scene cave` | только эта сцена: её ZIP и отдельный RPM |
 | `build/build.ps1 -Scene cave,tlou` | то же для нескольких сцен, у каждой свой RPM |
 | `build/build.ps1 -Target windows` | только ZIP, без WSL |
@@ -77,7 +83,7 @@ npm test -- cave            # состав пакетов и страница в
 npm run still -- cave       # still.jpg и docs/screenshot.jpg после изменения сцены
 npm run preview -- cave     # docs/preview.gif: сутки за 12 секунд (нужен gifski)
 sh build/rpm.sh mos12 live-wallpapers                      # RPM, от root в контейнере
-sh build/desktop.sh mos12 live-wallpapers beach cave ny ocean tlou  # снимки в Plasma, .cache/desktop
+sh build/desktop.sh mos12 live-wallpapers beach cave ny ocean station tlou  # снимки в Plasma, .cache/desktop
 ```
 
 ## Устройство
@@ -102,8 +108,10 @@ scenes/<сцена>/
 
 ## Лицензии
 
-New Year и Ocean Paradise: MIT, [scenes/ny/LICENSE](scenes/ny/LICENSE), [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave и TLOU своей лицензии нет. Three.js: MIT, [libs/three/LICENSE](libs/three/LICENSE).
+New Year и Ocean Paradise: MIT, [scenes/ny/LICENSE](scenes/ny/LICENSE), [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave, Station и TLOU своей лицензии нет. Three.js: MIT, [libs/three/LICENSE](libs/three/LICENSE).
 
 TLOU - Live Wallpaper: фанатская работа по мотивам The Last of Us, не связана с Naughty Dog и Sony Interactive Entertainment.
+
+Лиса в Station нарисована заново по мотивам игры Seasons after Fall, файлов игры в проекте нет. С авторами игры проект не связан.
 
 Автор: [xp9k](https://github.com/xp9k).

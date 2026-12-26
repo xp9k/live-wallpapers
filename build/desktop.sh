@@ -86,6 +86,10 @@ for scene in "$@"; do
         ocean) id=org.xp9k.oceanparadise midnight=23 noon=12 quality=low
             more="d.writeConfig('minute', 0); d.writeConfig('moon', 'new');"
             night='mean<.16&&mean>.02&&mean.b>2.3*mean.r?1:0' day='mean>.25?1:0' ;;
+        # The still picture is green at any hour, and so is the colour of the empty page. Only the
+        # living station turns blue in the moonlight and orange before the sunset, at 17:30.
+        station) id=org.xp9k.station versions=only noon=17.5
+            night='mean.b>1.03*mean.g&&mean>.08&&mean<.28?1:0' day='mean.r>1.25*mean.b&&mean>.25?1:0' ;;
         *) echo "Unknown scene: $scene" >&2; exit 2 ;;
     esac
     # The picture of the scene before must not pass for this one.

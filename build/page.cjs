@@ -1,6 +1,6 @@
 'use strict';
 // The page of a scene: src/main.js starts it and loads the three-dimensional version or the 2.5D
-// picture, each a file of its own. New Year is only a picture. All are bundled from src/modules,
+// picture, each a file of its own. New Year and Station are only pictures. All are bundled from src/modules,
 // see "scripts" in scene.cjs.
 // "node build/page.cjs [scene...]" bundles the pages for a look in a browser.
 const path = require('node:path');

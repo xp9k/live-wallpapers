@@ -70,6 +70,10 @@ done
 %{wallpapers}/*
 
 %changelog
+* Sat Dec 26 2026 xp9k (https://github.com/xp9k) - 2.5.0-1
+- New scene: Station, an abandoned country station painted in anime style, with wind,
+  small animals, clouds and the light of the whole day.
+
 * Sat Dec 26 2026 xp9k (https://github.com/xp9k) - 2.4.1-1
 - Cave: the 3D version no longer stops the whole desktop at the start and after a change of the
   resolution. The light is prepared in short pieces, and the first picture already has a

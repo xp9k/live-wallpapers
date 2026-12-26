@@ -132,8 +132,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
                         from: row.number ? row.item.min : 0; to: row.number ? row.item.max : 1
-                        // Fireflies are counted one by one.
-                        stepSize: row.key === "fireflies" ? 1 : 5
+                        // Fireflies are counted one by one, and a range such as 8 to 60 has no steps of five.
+                        stepSize: row.key === "fireflies" || row.number && row.item.min % 5 ? 1 : 5
                         snapMode: Slider.SnapAlways
                         value: row.number ? config.number(row.key) : 0
                         onMoved: config.setNumber(row.key, value)
