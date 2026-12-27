@@ -11,6 +11,8 @@ const lists = {
   moon: ['Луна', {new: 'Новолуние (луны нет)', young: 'Молодой месяц (вечером до 21:00)', half: 'Половина, растёт (до полуночи)',
     large: 'Почти полная, растёт (до 3:00)', full: 'Полная (всю ночь)', waning: 'Почти полная, убывает (с 21:00)',
     last: 'Половина, убывает (с полуночи)', old: 'Старый месяц (с 3:00 до рассвета)'}],
+  weather: ['Погода', {sunny: 'Солнечно', overcast: 'Пасмурно', shower: 'Небольшой дождь', rain: 'Сильный дождь',
+    storm: 'Шторм с грозой', changes: 'Меняется по кругу', random: 'Случайная'}],
   clouds: ['Облака', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много', most: 'Почти всё небо'}],
   animals: ['Животные', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много'}]
 };
@@ -31,7 +33,7 @@ const marked = text => text + ' (только 3D)';
 
 // Tabs of the settings dialog of Plasma, the same in every scene. A setting that is in neither list
 // is about the scene itself and stands on the tab between them.
-const light = ['timeMode', 'hour', 'sunrise', 'moon', 'clouds', 'light'];
+const light = ['timeMode', 'hour', 'sunrise', 'moon', 'weather', 'clouds', 'light'];
 const drawing = ['quality', 'load', 'resolution', 'edges', 'water', 'haze', 'shadows', 'refresh', 'corals', 'fps', 'paused', 'autoPause'];
 // What plasma/SettingsDialog.qml reads: the tabs and a row for every setting.
 function dialog(settings) {

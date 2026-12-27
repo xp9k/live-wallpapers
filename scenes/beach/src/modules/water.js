@@ -13,7 +13,7 @@ const levels={eco:{net:[260,300],waves:128},high:{net:[400,360],waves:256},ultra
 const reach=[view.eye[1]/6.1,view.eye[1]/24000]
 
 // The surface of the sea from the wet sand to the horizon.
-export function water({renderer,frame,settings}){
+export function water({renderer,frame,weather}){
   const waves=swell(renderer)
   const span={value:new T.Vector4()},way={value:new T.Vector2()}
   // The way of the gusts is counted, so that a new setting of the wind does not move them at once.
@@ -38,8 +38,8 @@ export function water({renderer,frame,settings}){
       surface.uniforms.waterReach.value.z=1/rows
       waves.refine(size)
     },
-    step(t,dt){blow(blown+4*settings.wind*dt)},
-    seek(t){blow(4*settings.wind*t)},
+    step(t,dt){blow(blown+4*weather.wind*dt)},
+    seek(t){blow(4*weather.wind*t)},
     draw(){
       // A little wider than the picture: crests lean in from the sides.
       const left=(frame.left-.5)*view.width/view.focal,right=left+frame.width*view.width/view.focal

@@ -56,7 +56,8 @@ function expose(height){
 }
 export function lighting(){
   const now={}
-  function daytime(hour,settings){
+  // cover: share of the sky under a grey deck, see weather.js. It hides sun and moon.
+  function daytime(hour,settings,{cover}={cover:0}){
     Object.assign(now,heavens(hour,settings))
     const u=lamp.uniforms
     u.toLamp.value.set(...now.lamp.to)
@@ -68,7 +69,8 @@ export function lighting(){
     const body=now.lamp,source=now.solar?air.sun:air.moon,gain=body.power*(now.solar?now.exposure:1)
     const part=through(Math.max(-.4,body.height))
     // The low moon keeps more of its light than the real one: it is the only lamp of the night.
-    u.lampTint.value.set(...part.map((p,k)=>(now.solar?p:p**.6)*source[k]*gain))
+    now.bare=part.map((p,k)=>(now.solar?p:p**.6)*source[k]*gain)
+    u.lampTint.value.set(...now.bare).multiplyScalar((1-cover)**2)
     return now
   }
   return {now,daytime}

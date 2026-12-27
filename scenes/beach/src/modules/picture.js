@@ -11,10 +11,18 @@ import {detail} from './detail.js'
 import {daylight,size as air} from './picture-air.js'
 import {blow} from './picture-wind.js'
 import {tank} from './picture-surf.js'
+import {climate} from './weather.js'
+import {signs,tell} from './weather-field.js'
+import {rain} from './rain.js'
+import {observer} from './camera.js'
+import {warming} from './warm.js'
 import vertexShader from '../shaders/picture.screen.vert'
 import common from '../shaders/picture.common.glsl'
 import cloudCode from '../shaders/picture.clouds.glsl'
+import weatherCode from '../shaders/weather.glsl'
+import domeCode from '../shaders/picture.dome.glsl'
 import skyCode from '../shaders/picture.sky.frag'
+import deckCode from '../shaders/picture.deck.frag'
 import veilCode from '../shaders/picture.veil.frag'
 import shoreCode from '../shaders/picture.shore.frag'
 import palmVertex from '../shaders/picture.palm.vert'
@@ -32,9 +40,9 @@ import cover from '../assets/picture/palm-cover.webp'
 // steps: looks for the first wave on the way of a ray, sharp: most looks along a slanted pixel,
 // tank: cells of the surf
 const levels={
-  eco:{curtains:6,waves:4,cross:1,steps:6,sharp:2,tank:[128,104]},
-  high:{curtains:9,waves:5,cross:2,steps:8,sharp:4,tank:[176,144]},
-  ultra:{curtains:9,waves:5,cross:2,steps:11,sharp:8,tank:[200,168]}
+  eco:{deck:6,curtains:6,waves:4,cross:1,steps:6,sharp:2,tank:[128,104]},
+  high:{deck:10,curtains:9,waves:5,cross:2,steps:8,sharp:4,tank:[176,144]},
+  ultra:{deck:14,curtains:9,waves:5,cross:2,steps:11,sharp:8,tank:[200,168]}
 }
 // How much of the sky is covered, see cloudCover in picture.clouds.glsl.
 const covers={none:[2,0,0,0],few:[.6,.85,-.05,.8],some:[.5,1,0,1],many:[.4,1.05,.06,1.15],most:[.28,1.1,.14,1.3]}
@@ -96,23 +104,36 @@ async function* build(canvas,settings,{hour,moment,progress}){
   airMap.minFilter=airMap.magFilter=LinearFilter
   const veil=new WebGLRenderTarget(1,1,{type:UnsignedByteType,minFilter:NearestFilter,magFilter:NearestFilter,depthBuffer:false})
   const shade=new WebGLRenderTarget(480,608,{format:RedFormat,generateMipmaps:true,minFilter:LinearMipmapLinearFilter,depthBuffer:false})
+  const grey=new WebGLRenderTarget(1,1,{type:HalfFloatType,minFilter:LinearFilter,magFilter:LinearFilter,depthBuffer:false})
   const turns=new Float32Array(44),sway=[0,0],v3=()=>({value:new Vector3()})
   const u={...maps,...shore.uniforms,...airflow.uniforms,airMap:{value:airMap},veilMap:{value:veil.texture},shadeMap:{value:shade.texture},
     crop:{value:new Vector4()},canvas:{value:new Vector2()},clock:{value:0},bright:{value:1},dark:{value:0},
     toLamp:v3(),toSun:v3(),toMoon:v3(),moonLit:v3(),lamp:v3(),lampAloft:v3(),sky:v3(),low:v3(),starlight:v3(),disc:{value:new Vector2()},night:{value:new Vector2()},
+    ...signs(),deckLight:v3(),deckMap:{value:grey.texture},deckPlace:{value:new Vector4()},
     cloudTime:{value:new Vector4()},cloudCover:{value:new Vector4()},strength:{value:new Vector4()},palmPlace:v3(),turns:{value:turns},sway:{value:new Vector2()}}
   const surf=tank(renderer,u)
+  const {now:air_,...weather}=climate(settings)
   const world=[shore.glsl,airflow.glsl,swellGLSL].join('\n')
   const make=(fragmentShader,rest)=>new RawShaderMaterial({glslVersion:GLSL3,vertexShader,fragmentShader,uniforms:u,depthTest:false,depthWrite:false,...rest})
   const over={side:DoubleSide,blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor}
   const looks={
     veil:make(common+cloudCode+veilCode),
-    sky:make(common+cloudCode+skyCode),
+    deck:make(common+weatherCode+deckCode),
+    sky:make(common+weatherCode+cloudCode+skyCode),
     // The row of the horizon is shared between sky and sea.
-    shore:make(common+world+shoreCode,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor}),
-    shade:make(common+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex}),
-    palm:make(common+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex})
+    shore:make(common+weatherCode+domeCode+world+shoreCode,{blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor}),
+    shade:make(common+weatherCode+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex}),
+    palm:make(common+weatherCode+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex})
   }
+  // Rain, splashes and lightning stand in space, before the lens of the same photo.
+  const {camera:eye,resize:lens}=observer()
+  const falling=rain({uniforms:u,defines:{AIR_W:air.width,AIR_H:air.height},ground:'uniform sampler2D surfMap;uniform vec4 surfPlace;'+shore.glsl+
+      'float rainGround(vec2 q){vec2 g=vec2(q.x,-q.y);float b=bed(q);if(g.y<surfPlace.y+.2)return b;vec4 v=textureLod(surfMap,(g-surfPlace.xy)/surfPlace.zw,0.);return max(b,v.x);}\n',
+    look:common+`
+vec4 rainLook(vec3 light,float cover){return vec4(develop(light),1.)*cover;}
+vec4 boltLook(vec3 light,float cover){return vec4(develop(light),1.)*cover;}
+`})
+  const warm=warming(renderer,eye,()=>[[looks.deck,grey],...falling.looks.map(look=>[look,null])])
   const camera=new Camera(),scene=new Scene(),screen=new PlaneGeometry(2,2),net=layers(),mesh=new Mesh(screen,looks.sky)
   mesh.frustumCulled=false
   scene.add(mesh)
@@ -123,19 +144,19 @@ async function* build(canvas,settings,{hour,moment,progress}){
     renderer.render(scene,camera)
   }
 
-  const frame=crop(16,9)
+  const frame=crop(16,9),rainLight=new Vector3(),flashTint=new Vector3(.7,.82,1)
   // blown: seconds of wind so far. They are counted, so that another setting of the wind does not
   // move the clouds at once.
-  let time=moment,blown=settings.wind*moment,quality,lit,played
+  let time=moment,blown=settings.wind*moment,driven=0,quality,lit,played
   // What the water of the last seconds depends on.
-  const cause=()=>[settings.wind,settings.waves,shore.uniforms.trunkX.value].join()
+  const cause=()=>[air_.wind,air_.waves,shore.uniforms.trunkX.value].join()
   // The light of an hour takes the processor some milliseconds, so it goes in steps of a quarter of
   // a minute: the eye cannot see them.
   function shine(moment){
-    const hour=Math.round(moment*240)/240,asked=[hour,settings.sunrise,settings.moon].join()
+    const hour=Math.round(moment*240)/240,asked=[hour,settings.sunrise,settings.moon,air_.cover,air_.thick].join()
     if(lit===asked)return
     lit=asked
-    const {now,...light}=daylight(hour,settings,table)
+    const {now,...light}=daylight(hour,settings,air_,table)
     for(let i=0;i<table.length;i++)short[i]=DataUtils.toHalfFloat(Math.min(60000,table[i]))
     airMap.needsUpdate=true
     u.toLamp.value.set(...now.lamp.to)
@@ -147,30 +168,47 @@ async function* build(canvas,settings,{hour,moment,progress}){
     u.sky.value.set(...light.sky)
     u.low.value.set(...light.low)
     u.starlight.value.set(...light.stars)
+    u.deckLight.value.set(...light.deck)
     u.disc.value.set(now.solar?now.sun.power:0,now.moon.seen)
     u.night.value.x=u.dark.value=now.night
   }
   const api={gl,renderer,scale:1,
     get time(){return time},
-    step(dt){time+=dt;blown+=settings.wind*dt;breathe();surf.follow(time)},
+    step(dt){
+      time+=dt
+      weather.step(time,dt)
+      falling.step(air_,dt)
+      blown+=settings.wind*dt
+      driven+=air_.wind*dt
+      breathe()
+      surf.follow(time)
+      warm.step()
+    },
     seek(t){
+      weather.leap(t)
+      falling.seek(air_,t)
       const near=t>=time&&t-time<1.5&&played===cause()
       time=t
       blown=settings.wind*t
+      driven=air_.wind*t
       breathe()
       if(near)surf.follow(t);else surf.seek(t)
       played=cause()
     },
+    // The weather that was chosen is there at once, for a picture that stands still.
+    settle(){if(weather.leap(time))api.seek(time)},
     resize(width,height){
       if(quality!==settings.quality){
         quality=settings.quality
-        const {curtains,waves,cross,steps,sharp,tank:cells}=levels[quality]
-        const defines={CURTAINS:curtains,WAVES:waves,CROSS:cross,STEPS:steps,AIR_W:air.width,AIR_H:air.height,SEAM:surf.seam.toFixed(2),SHORE:surf.shore.toFixed(2),SWELL:surf.swell.toFixed(3)}
+        const {deck,curtains,waves,cross,steps,sharp,tank:cells}=levels[quality]
+        const defines={DECK:deck,CURTAINS:curtains,WAVES:waves,CROSS:cross,STEPS:steps,AIR_W:air.width,AIR_H:air.height,SEAM:surf.seam.toFixed(2),SHORE:surf.shore.toFixed(2),SWELL:surf.swell.toFixed(3)}
         for(const [name,look] of Object.entries(looks)){
           look.defines=name==='shade'?{...defines,SHADE:''}:defines
           look.needsUpdate=true
         }
         for(const {value:map} of [maps.waveMap,maps.foamMap,maps.sandMap]){map.anisotropy=sharp;map.needsUpdate=true}
+        falling.refine(quality)
+        warm.begin()
         surf.refine(cells)
         breathe()
         surf.seek(time)
@@ -182,6 +220,9 @@ async function* build(canvas,settings,{hour,moment,progress}){
       Object.assign(frame,crop(width,height))
       u.crop.value.set(frame.left,frame.top,frame.width,frame.height)
       u.canvas.value.set(w,h)
+      lens(width,height)
+      eye.updateMatrixWorld()
+      falling.resize(w,h)
       const x=palmX(frame)
       if(shore.uniforms.trunkX.value!==x){
         shore.uniforms.trunkX.value=x
@@ -200,7 +241,8 @@ async function* build(canvas,settings,{hour,moment,progress}){
       // Clouds go with the wind of their height. Their pattern returns after 64 km.
       const way=13*blown,row=4300,toward=way*heading[1],aside=way*heading[0]
       u.cloudTime.value.set(Math.floor(toward/row)%4096,toward%row,-aside%64000,blown%60000)
-      u.strength.value.set(settings.wind,settings.waves,-aside%37700,toward%37700)
+      u.strength.value.set(air_.wind,air_.waves,-aside%37700,toward%37700)
+      tell(u,air_,driven,time)
       blow(turns,sway)
       u.sway.value.set(...sway)
       surf.show()
@@ -210,6 +252,12 @@ async function* build(canvas,settings,{hour,moment,progress}){
       paint(looks.shade,shade,net)
       const {width:w,height:h}=canvas,sky=(view.horizon/view.height-frame.top)/frame.height
       const line=Math.round(h*(1-sky)),both=2
+      if(air_.cover>0&&sky>0){
+        const share=Math.min(1,sky+2*both/h)
+        grey.setSize(Math.ceil(w/2),Math.max(1,Math.ceil(h*share/2)))
+        u.deckPlace.value.set(grey.width,grey.height,share,0)
+        paint(looks.deck,grey)
+      }
       // Each half of the picture has its own shader and is not touched by the other.
       renderer.setRenderTarget(null)
       renderer.setScissorTest(true)
@@ -218,16 +266,22 @@ async function* build(canvas,settings,{hour,moment,progress}){
       renderer.setScissor(0,0,w,Math.min(h,line+both))
       paint(looks.shore)
       renderer.setScissorTest(false)
+      const wet=falling.draw(air_,time,rainLight.copy(u.deckLight.value).multiplyScalar(1.05-.3*air_.thick).addScaledVector(flashTint,.3*u.weatherFlash.value.w))
+      if(wet)renderer.render(falling.back,eye)
       paint(looks.palm,null,net)
+      if(wet)renderer.render(falling.scene,eye)
     },
     dispose(){
       surf.dispose()
+      falling.dispose()
       for(const map of Object.values(maps))map.value.dispose()
-      for(const one of [airMap,veil,shade,screen,net,...Object.values(looks)])one.dispose()
+      for(const one of [airMap,veil,shade,grey,screen,net,...Object.values(looks)])one.dispose()
       renderer.dispose()
     }}
   // The one wind of the scene, see wind.js.
-  function breathe(){breeze.value.set(settings.wind,time%period,settings.waves,0)}
+  function breathe(){breeze.value.set(air_.wind,time%period,air_.waves,0)}
+  weather.leap(moment)
+  driven=air_.wind*moment
   api.resize(innerWidth,innerHeight)
   yield progress(.75)
   shine(hour())

@@ -98,7 +98,7 @@ float palmLight(vec3 p){
   return 1.-.97*fore*palmPlace.z*sum*.25*smoothstep(-.05,0.,uv.x)*(1.-smoothstep(1.,1.05,uv.x));
 }
 
-vec3 lit(vec3 n){return sky*(.72+.28*n.y)+low*max(0.,-n.z)*.55;}
+vec3 lit(vec3 n){return sky*(.72+.28*n.y)+low*max(0.,-n.z)*.55+flashLight(n);}
 // Mirror image of the lamp in a rough surface. slope: of the ground or water, rough: variance of
 // the slopes that are too fine to see.
 vec3 sparkle(vec3 v,vec2 slope,float rough,float limit){
@@ -117,6 +117,30 @@ float flashes(vec2 px,float far){
   vec2 c=px/vec2(5.2,2.3);
   float a=noise(c+256.*vec2(drift(.013),drift(.0041))*live),b=noise(c*vec2(.61,1.37)+vec2(31.-256.*drift(.0092)*live,77.));
   return mix(1.,min(9.,pow(a*b*3.3,3.)*1.45),far);
+}
+// White horses: crests of the two longest wind waves of ripples() that a storm tears open.
+float caps(vec2 q,vec2 foot){
+  float force=smoothstep(1.3,2.4,strength.x);
+  if(force<=0.)return 0.;
+  float sum=0.,fall=0.;
+  for(int i=0;i<2;i++){
+    float l=i==0?11.:4.1,a=i==0?.11:-.43,tile=11.*l,c=cos(a),s=sin(a),part=i==0?5.:3.4;
+    mat2 m=mat2(c,-s,s,c);
+    vec2 at=m*q/tile+vec2(0.,drift(min(sqrt(1.56*l),2.9)/tile)),gx=m*vec2(foot.x,0.)/tile,gy=m*vec2(0.,foot.y)/tile;
+    float high=textureGrad(waveMap,at,gx,gy).b;
+    sum+=(high-.5)*part;
+    fall+=(high-textureGrad(waveMap,at-m*vec2(0.,.55+.3*foot.y)/tile,gx,gy).b)*part;
+  }
+  // Only the front of a crest breaks, a narrow band that falls towards the beach.
+  float front=mix(smoothstep(.02,.30,fall),.6,smoothstep(2.,14.,foot.y));
+  vec2 p=vec2(q.x,q.y+2.*clock);
+  float torn=textureGrad(foamMap,p/6.1,vec2(foot.x/6.1,0.),vec2(0.,foot.y/6.1)).r-.5;
+  // No crest breaks over its whole length.
+  torn+=2.6*(textureLod(cloudMap,vec2(p.x/47.,p.y/160.),max(1.,log2(foot.x*11.))).b-.58);
+  float group=textureLod(cloudMap,(q+vec2(0.,1.3*clock))/420.,3.).b-.5;
+  // Far out a pixel holds several of them.
+  float soft=.42+.5*smoothstep(1.5,20.,foot.y);
+  return force*front*smoothstep(-soft,soft,sum+1.1*torn+1.1*group-mix(1.5,1.08,force))*mix(.75,.10,smoothstep(.4,5.,foot.y));
 }
 struct Foam{float cover,relief,bump;};
 // The foam as one sees it. Two patterns drift with the water and take turns.
@@ -147,6 +171,12 @@ vec3 sandColour(vec2 q,float wet){
 // The beach itself. px: place in the photo, wet and film as in the simulation.
 vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
   float ragged=textureLod(cloudMap,q/3.7,2.5).b-.5+.4*(textureLod(cloudMap,q/.9,2.5).b-.5),wet=smoothstep(.04,.80,state.z+.16*ragged*step(.001,state.z)),film=state.w*wet;
+  if(weather.w>0.){
+    // Rain darkens all sand. Water stands in shallow pools between the ridges.
+    float pool=smoothstep(.52,.80,textureLod(cloudMap,q*vec2(.31,.55),3.).b*.75+textureLod(cloudMap,q*vec2(1.3,1.9)+.4,3.).b*.25);
+    wet=max(wet,weather.w*(.92+.25*ragged));
+    film=max(film,weather.w*(.10+.80*pool*smoothstep(0.,.6,weather.z)));
+  }
   float grain=noise(q*vec2(420.,420.))*.6+noise(q*170.)*.4-.5,seen=(1.-smoothstep(.003,.012,foot.x));
   vec3 albedo=sandColour(q,wet)*(1.+.22*grain*seen*(1.-film));
   vec2 slope=vec2(0.);
@@ -155,7 +185,7 @@ vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
     vec3 photo=textureGrad(sandMap,at,one/2720.,one.yx/334.).rgb;
     photo=pow(photo,vec3(2.2))/.42;
     // Under a high sun the hollows are filled with light.
-    albedo*=mix(vec3(1.),pow(photo,vec3(mix(1.12,.72,smoothstep(.05,.6,toLamp.y)))),1.-film);
+    albedo*=mix(vec3(1.),pow(photo,vec3(mix(1.12,.72,smoothstep(.05,.6,toLamp.y))*(1.-.35*weather.w))),1.-film);
   }
   float plain=(1.-smoothstep(1200.,1270.,px.y)),soft=(textureLod(cloudMap,q*vec2(.9,.35),2.).b-.5)*plain;
   albedo*=1.+.10*soft*(1.-film);
@@ -171,10 +201,10 @@ vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
     // Water between the grains mirrors the sky, smooth as long as a film stands on it.
     float rough=mix(.05,.0012,film)+.0006,cosine=clamp(-v.y,.02,1.);
     float f=.02+.98*pow(1.-cosine,5.)/(1.+14.*sqrt(rough));
-    vec2 tilt=(textureLod(waveMap,q/1.9+.1,2.).rg-.502)*.06*(1.-.6*film);
+    vec2 tilt=(textureLod(waveMap,q/1.9+.1,2.).rg-.502)*.06*(1.-.6*film)+rainRings(q,sqrt(foot.x*foot.y))*film*.5;
     vec3 r=reflect(v,normalize(vec3(-tilt.x,1.,tilt.y)));
     r.y=abs(r.y)+.25*sqrt(rough);
-    c=mix(c,airAt(normalize(r)),f*wet*mix(.55,1.,film)*open);
+    c=mix(c,dome(normalize(r)),min(1.,f*(1.+1.4*weather.w))*wet*mix(.55,1.,film)*open);
     c+=sparkle(v,tilt,rough,30.)*wet*wet*mix(.05,.8,film)*shade;
   }
   return c;
@@ -250,23 +280,25 @@ void main(){
   if(dry)c=sand;
   else{
     vec3 wave=ripples(q,depth,foot);
-    slope+=wave.xy;
+    slope+=wave.xy+rainRings(q,sqrt(foot.x*foot.y));
     // Faces that lean away from the eye hide behind their own crests.
     float hide=slope.y+.62*down;
     slope.y=.5*(hide+sqrt(hide*hide+.09*down*down))-.62*down;
     // Broken water is rough.
-    float rough=wave.z+.0009*strength.x+.02*state.y+.0002+.003*smoothstep(25.,300.,s);
+    float rough=wave.z+.0009*strength.x+.02*state.y+.0002+.003*smoothstep(25.,300.,s)+.006*weather.z;
     vec3 n=normalize(vec3(-slope.x,1.,slope.y));
     float cosine=max(.0,-dot(v,n)),spread=sqrt(rough);
     cosine=sqrt(cosine*cosine+.35*rough);
     float f=.02+.98*pow(1.-min(1.,cosine),5.*exp(-2.69*spread))/(1.+22.7*pow(spread,1.5));
     vec3 r=reflect(v,n);
     r.y=abs(r.y)+.75*spread;
-    vec3 mirror=airAt(normalize(r));
+    vec3 mirror=dome(normalize(r));
 
     // Clear water over sand: the light goes down and up again and loses its red first.
     float path=depth*(1.32+.6/max(.35,toLamp.y+.35));
-    vec3 through=exp(-vec3(.62,.075,.066)*path);
+    // Bad weather stirs the sand up, the sea turns grey and green.
+    float muddy=weather.x*(.18+.82*weather.y);
+    vec3 through=exp(-(vec3(.62,.075,.066)+muddy*vec3(.50,.42,.52))*path);
     vec2 bent=q+vec2(side,1.)*depth*.75;
     float shimmer=0.;
     if(depth<2.5&&s<60.){
@@ -277,16 +309,22 @@ void main(){
     float sun=clamp(toLamp.y,0.,1.);
     vec3 above=lamp*shade*sun*(1.-.5*pow(1.-sun,4.))+sky*.95;
     vec3 floorLight=vec3(.43,.385,.30)*(above+lamp*shade*sun*shimmer*.6);
+    // A storm keeps the whole surf white with old foam.
+    float froth=smoothstep(1.35,2.4,strength.x)*inTank*smoothstep(.02,.2,depth);
+    if(froth>0.)state.x=max(state.x,froth*(.20+.62*smoothstep(.3,.75,textureLod(cloudMap,(q-flow.xy*.5)/23.,3.).b)));
     float stirred=clamp(state.x*.6+state.y,0.,1.);
     vec3 body=mix(vec3(.005,.040,.078),vec3(.022,.150,.158),exp(-depth*.16));
+    body=mix(body,vec3(.092,.118,.115),muddy*.9);
     body=mix(body,vec3(.16,.21,.18),stirred*.42);
     vec3 below=floorLight*through+body*above*(1.-exp(-path*mix(.32,1.7,stirred)));
     // A crest against the light is a window of green glass.
     float face=max(0.,slope.y),thin=smoothstep(.03,.30,height)*smoothstep(.08,.5,face)*(1.-smoothstep(25.,70.,s));
-    below+=vec3(.045,.23,.165)*(lamp*shade*(.35+.65*max(0.,dot(v,toLamp)))+low*.5)*thin;
+    below+=vec3(.045,.23,.165)*(lamp*shade*(.35+.65*max(0.,dot(v,toLamp)))+low*.5)*thin*(1.-.85*muddy);
     vec3 light=sparkle(v,slope,rough,60.)*shade*mix(1.,.42,smoothstep(.04,.2,toLamp.y))*(disc.x>0.?1.:.65);
     // Small wrinkles of a thin sheet let one see the sand through it.
     c=mix(below,mirror,f*mix(.62,1.,smoothstep(.02,.25,depth)));
+    // Under grey clouds the green fades.
+    c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vec3(.95,1.01,1.),.66*muddy);
     if(light.g>.002)c+=light*flashes(px,smoothstep(.04,.3,foot.y)*.96);
 
     if(state.x>.004&&inTank>0.){
@@ -297,6 +335,11 @@ void main(){
       vec3 white=.90*o.relief*(lamp*shade*(.88*ndl+.06*max(0.,dot(v,toLamp))+.10*sun)+lit(m)*1.05);
       c=mix(c,white,o.cover*.94);
     }
+    float cap=caps(q,foot)*(1.-inTank);
+    if(cap>.01){
+      Foam o=lace(q,foot,vec4(0.,-2.,0.,-2.)*clock,cap,.4);
+      c=mix(c,.92*o.relief*(lamp*shade*(.6*sun+.12)+lit(normalize(vec3(-slope.x,1.,slope.y)))*1.05),o.cover*.92);
+    }
     c=mix(sand,c,edge);
     // The foremost bubbles push a narrow seam before them.
     float seamLine=smoothstep(.0,.010,depth)*(1.-smoothstep(.014,.040,depth))*smoothstep(.02,.3,state.x+.3*state.w);
@@ -304,7 +347,9 @@ void main(){
   }
   // Air before the far sea. The horizon stays a line.
   float far=1.-exp(-s/16000.);
-  c=mix(c,airAt(vec3(v.x,.012,v.z)),far*.85);
+  vec3 rim=dome(vec3(v.x,.012,v.z));
+  c=mix(c,rim,far*.85);
+  c=mix(rim,c,rainPass(s,vec2(side,-1.)));
   c+=glare(v)*.8;
   vec3 seen=develop(c);
   colour=vec4(seen+dither(),clamp((px.y-521.)/grain+.5,0.,1.));

@@ -62,7 +62,7 @@ async function start(){
     const build=await load(mode)
     await before
     if(own!==attempt)return
-    const works=build(canvas,settings,{hour,moment,progress:done=>own===attempt&&progress(done)})
+    const {weather}=settings,works=build(canvas,settings,{hour,moment,progress:done=>own===attempt&&progress(done)})
     let piece
     while(!(piece=await works.next()).done){
       // The context can be lost, or the page closed, while the scene is being built.
@@ -74,6 +74,8 @@ async function start(){
     // The window may have changed meanwhile.
     scene.scale=1
     scene.resize(innerWidth,innerHeight)
+    // Lively sends the saved weather a little late: it is no change that one should see.
+    if(settings.weather!==weather)scene.settle()
     scene.draw(hourOfDay(settings,scene.time))
     shore=scene
     page.classList.replace('loading','ready')
@@ -222,9 +224,12 @@ const drawing=()=>['quality','load','resolution','edges','water'].map(name=>sett
 function configure(values){
   if(!mode)return
   const before=drawing()
+  const {weather}=settings
   assign(settings,values??{})
   if(settings.mode!==mode)return change()
   if(shore&&drawing()!==before){shore.scale=1;guard(fit)}
+  // A standing picture cannot pass from one weather into another.
+  if(shore&&settings.weather!==weather&&!running())guard(()=>shore.settle())
   schedule()
 }
 function fullscreen(){

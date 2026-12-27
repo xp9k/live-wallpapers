@@ -3,8 +3,8 @@
   "KPlugin": {
     "Id": "org.xp9k.beach",
     "Name": "Beach - Live Wallpaper",
-    "Description": "Breaking surf, a palm in the sea breeze, clouds with their shadows, sun and moon over the water.",
-    "Description[ru]": "Прибой, пальма на морском ветру, облака с тенями, солнце и луна над водой.",
+    "Description": "Breaking surf, a palm in the sea breeze, clouds with their shadows, sun and moon over the water, weather from sunshine to a storm.",
+    "Description[ru]": "Прибой, пальма на морском ветру, облака с тенями, солнце и луна над водой, погода от солнечной до шторма.",
     "Authors": [{"Name": "xp9k", "Website": "https://github.com/xp9k"}],
     "Website": "https://github.com/xp9k/live-wallpapers",
     "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",

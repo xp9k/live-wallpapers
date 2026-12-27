@@ -47,7 +47,9 @@ float waterCap(vec2 q,float width){
   float lod=log2(max(1.,width*swellSize/SWELL_SIDES.x));
   float turn=textureLod(swellFold,vec3(swellTurn[0]*q,0.),lod).w+textureLod(swellFold,vec3(swellTurn[1]*q,1.),lod+2.6).w-1.;
   float torn=textureLod(swellMove,vec3(swellTurn[2]*q*.8,2.),max(0.,lod+3.5)).y*26.;
-  return (1.-smoothstep(.5,.8,turn+.12*torn))*.85;
+  // The squalls of a storm tear open more of them, in groups.
+  turn-=weather.x*weather.y*(.10+.5*(textureLod(cloudMap,(q-vec2(0.,1.3*breeze.y))/420.,3.).b-.4));
+  return (1.-smoothstep(.5,.8,turn+mix(.12,.32,weather.x*weather.y)*torn))*.85;
 }
 // roof: share of the sky that the palm leaves open.
 vec3 waterFoam(vec2 slope,float shade,float roof){

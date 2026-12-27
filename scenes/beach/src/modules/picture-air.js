@@ -104,10 +104,14 @@ const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2]
 // nature: eyes used to the dark see it like this.
 const bright=PI/lum(passed(ground+.004,sin(48.6*PI/180),[0,0,0])),moonlight=8e-4,starlight=[.40e-4,.72e-4,1.35e-4]
 
-// Everything that the shaders have to know about the light of an hour. table: Float32Array of
-// three skies one above another: air and haze of the sun, air of the moon.
-export function daylight(hour,settings,table){
-  const now=heavens(hour,settings),n=size.width*size.height*4,part=k=>table.subarray(k*n,(k+1)*n)
+// The three skies of an hour one above another: air and haze of the sun, air of the moon. They take
+// the processor some milliseconds.
+const cells=size.width*size.height*4,raw=new Float32Array(cells*3)
+let done
+function skies(hour,settings){
+  const asked=[hour,settings.sunrise,settings.moon].join()
+  if(done?.asked===asked)return done
+  const now=heavens(hour,settings),n=cells,part=k=>raw.subarray(k*n,(k+1)*n)
   const sunUp=sin(now.sun.height*PI/180),moonUp=sin(now.moon.height*PI/180),moon=now.moon.power
   heaven(sunUp,bright,part(0),part(1))
   if(moon>0)heaven(moonUp,bright*moonlight*moon,part(2));else part(2).fill(0)
@@ -126,19 +130,33 @@ export function daylight(hour,settings,table){
       const at=(i*size.width+j)*4,face=sunUp*sin(e)+cos(e)*sqrt(1-sunUp**2)*cos(PI*j/(size.width-1)),glow=forward(face)
       all+=w;near+=v
       for(let c=0;c<3;c++){
-        const l=table[at+c]+table[n+at+c]*glow+table[2*n+at+c]
+        const l=raw[at+c]+raw[n+at+c]*glow+raw[2*n+at+c]
         sky[c]+=l*w;low[c]+=l*v
       }
     }
   }
   for(let c=0;c<3;c++){sky[c]=(sky[c]-starlight[c])/all+starlight[c];low[c]=(low[c]-starlight[c])/near+starlight[c]}
+  return done={asked,now,sunUp,moonUp,sun,night,cloudSun,cloudMoon,sky,low}
+}
+// Everything that the shaders have to know about the light of an hour in the given weather, see
+// weather.js. table: Float32Array for the three skies.
+export function daylight(hour,settings,{cover,thick},table){
+  const {now,sunUp,moonUp,sun,night,cloudSun,cloudMoon,...open}=skies(hour,settings)
+  // A closed deck hides sun and moon and spreads a part of all light from above evenly, without its colour.
+  const bare=(1-cover)**2,above=[0,1,2].map(c=>sun[c]*max(0,sunUp)+night[c]*max(0,moonUp)+open.sky[c])
+  const grey=lum(above),dim=.52-.36*thick,deck=above.map((v,c)=>(grey+.35*(v-grey))*dim*[.93,1,1.02][c])
+  const under=(clear,part)=>clear.map((v,c)=>v+(deck[c]*part-v)*min(1,cover*1.15))
+  const sky=under(open.sky,.80-.18*thick),low=under(open.low,.92-.2*thick)
   // Each hour is exposed for its own light, but a little less than fully: evening stays evening.
   // So does the balance of white: eye and camera take back half of a colour that lies on everything.
-  const fall=c=>sun[c]*max(.12,sunUp)+night[c]*max(.12,moonUp)+sky[c],all3=[0,1,2].map(fall),key=lum(all3)+1.1*lum(low)
-  const gain=1.95*(1/(key+1.2e-4))**.56,whole=lum(all3),balance=all3.map(v=>(whole/v)**.08),mean=lum(all3.map((v,c)=>v*balance[c]))/whole
-  const gains=balance.map(v=>gain*v/mean),scale=c=>c.map((v,k)=>v*gains[k])
-  for(let i=0;i<table.length;i++)if(i%4<3)table[i]*=gains[i%4]
-  return {now,gain,lamp:scale(now.solar?sun:night),cloudLamp:scale(now.solar?cloudSun:cloudMoon),sky:scale(sky),low:scale(low),stars:scale(starlight)}
+  const fall=c=>bare*(sun[c]*max(.12,sunUp)+night[c]*max(.12,moonUp))+sky[c],all3=[0,1,2].map(fall),key=lum(all3)+1.1*lum(low)
+  // Under a closed deck one soft curve leads from noon to a night without a moon, a storm stays darker.
+  const clear=1.95*(1/(key+1.2e-4))**.56,closed=(.96-.48*thick)*(grey/.81)**.3/lum(deck)
+  const gain=clear**(1-cover)*closed**cover,whole=lum(all3),balance=all3.map(v=>(whole/v)**.08),mean=lum(all3.map((v,c)=>v*balance[c]))/whole
+  const gains=balance.map(v=>gain*v/mean),scale=(c,part=1)=>c.map((v,k)=>v*gains[k]*part)
+  for(let i=0;i<table.length;i++)table[i]=i%4<3?raw[i]*gains[i%4]:0
+  return {now,gain,lamp:scale(now.solar?sun:night,bare),cloudLamp:scale(now.solar?cloudSun:cloudMoon),sky:scale(sky),low:scale(low),
+    stars:scale(starlight),deck:scale(deck)}
 }
 // Cornette-Shanks: how haze throws the light of a lamp forward.
 const g=.78

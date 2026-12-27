@@ -34,6 +34,12 @@ void main(){
     float line=r+2.9+.13*sin(q.x*.9+.7)+.07*sin(q.x*2.3+2.)-.04*abs(sin(q.x*3.1+sin(q.x*1.3)))+.03*grain.z;
     wet=max(wet,.3*smoothstep(-.02,.03,line)*(.7+.3*(1.-smoothstep(0.,.9,line))));
   }
+  if(weather.w>0.){
+    // Rain darkens all sand. Water stands in the deepest hollows.
+    float patch_=textureLod(cloudMap,q*vec2(.31,.55),3.).b*.75+textureLod(cloudMap,q*vec2(1.3,1.9)+.4,3.).b*.25;
+    wet=max(wet,weather.w*(.78+.3*(patch_-.5)));
+    surf.w=max(surf.w,weather.w*(.06+.7*smoothstep(0.,.6,weather.z)*smoothstep(.012,-.028,map.x-.05*(patch_-.5))));
+  }
   Sand s=sandMix(q,r,wet,map,grain);
   // The mound of the palm and the bends of the shore are not in the simple slope of sandMix.
   vec3 v=normalize(cameraPosition-place);
@@ -62,7 +68,7 @@ void main(){
   float gloss=smoothstep(.3,.95,wet)*mix(.22,1.,smoothstep(.1,.7,surf.w));
   if(gloss>0.){
     float film=surf.w,variance=mix(.0125,.0006,film);
-    vec2 tilt=mix(map.yz*.8+grain.xy*.07,map.yz*.25+grain.xy*.012,film);
+    vec2 tilt=mix(map.yz*.8+grain.xy*.07,map.yz*.25+grain.xy*.012,film)+rainRings(q,width)*film*vec2(.5,-.5);
     vec3 m=normalize(vec3(-ground.x-tilt.x,1.,-ground.y+tilt.y));
     float mv=clamp(dot(m,v),.04,1.),dull=sqrt(variance);
     vec3 way=reflect(-v,m);

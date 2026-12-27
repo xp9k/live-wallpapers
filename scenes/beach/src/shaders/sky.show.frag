@@ -3,7 +3,7 @@ varying vec2 st;
 layout(location=0) out vec4 result;
 uniform mat4 skyToWorld,skyFromWorld;
 uniform vec4 skyWindow;
-uniform sampler2D skyMoon;
+uniform sampler2D skyMoon,deckMap;
 uniform mat3 skyStars; // from the world to the dome of the stars
 uniform vec2 skyStarlight; // brightness of the stars, of the Milky Way
 vec2 reelPlace(vec3 way){vec4 q=skyFromWorld*vec4(way+cameraPosition,1.);return (q.xy/q.w-skyWindow.xy)/skyWindow.zw;}
@@ -39,6 +39,9 @@ void main(){
   vec3 d=normalize(p.xyz/p.w-cameraPosition);
   float pixel=length(fwidth(d))*.72;
   d.y=max(d.y,0.);
+  vec2 at=(st*2.-1.-skyWindow.xy)/skyWindow.zw;
+  vec4 grey=weather.x>0.?deckFrom(deckMap,at):vec4(0.,0.,0.,1.);
+  if(grey.a<.002){result=vec4(grey.rgb,1.);return;}
   vec3 light=airAt(d);
   vec3 left=lightAt(GROUND+.02,d.y);
   vec4 high=cirrus(d);
@@ -65,10 +68,9 @@ void main(){
     light*=1.-.25*edge*lit*phase.w;
   }
   light=(light+behind)*high.a+high.rgb;
-  vec2 at=(st*2.-1.-skyWindow.xy)/skyWindow.zw;
   if(at.y>0.){
     vec4 near=reel(d,at);
     light=light*near.a+near.rgb;
   }
-  result=vec4(light,1.);
+  result=vec4(light*grey.a+grey.rgb,1.);
 }

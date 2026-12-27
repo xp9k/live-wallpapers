@@ -25,7 +25,7 @@ void main(){
   }
   float rise=-dot(slope,h2); // the face of a wave that comes up to the eye
   vec4 tilt=swellTilt(q,waterShare(depth))*waterPatch(q);
-  slope+=tilt.xy;
+  slope+=tilt.xy+.6*rainRings(q,width);
   // A thin sheet that runs over the sand is wrinkled by its own flow.
   float sheet=0.;
   if(share>.5&&depth<.3){
@@ -43,7 +43,7 @@ void main(){
     tilt.zw+=wrinkle.zw*face*2.5;
   }
   // What no picture holds: the finest ripples.
-  vec2 rough=tilt.zw+(.00006+.0011*min(breeze.x,2.)*smoothstep(.01,.12,depth)+.0011*sheet);
+  vec2 rough=tilt.zw+(.00006+.0011*min(breeze.x,2.)*smoothstep(.01,.12,depth)+.0011*sheet+.004*weather.z);
   vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
   float c=dot(v,n);
   if(c<.02){n=normalize(n+v*(.02-c)*1.02);c=.02;}
@@ -64,7 +64,7 @@ void main(){
   vec3 sky=skyAt(normalize(r),lod)*mix(.55,1.,smoothstep(-.12,.02,up));
 
   // What throws the shade stands in the mirror too: leaves instead of blue sky. Foam and floor see less sky there.
-  float under=palmLight(p),shade=cloudLight(p)*under,roof=palmOpen(p);
+  float under=mix(palmLight(p),1.,weather.x),shade=cloudLight(p)*under,roof=palmOpen(p);
   vec3 open=skyLight(vec3(0.,1.,0.))*roof;
   sky=mix(open*.14+lampTint*vec3(.05,.052,.03),sky,mix(.25,1.,under));
 
@@ -117,7 +117,11 @@ void main(){
   float stirred=0.;
   if(share>0.)stirred=share*(.5*smoothstep(0.,.5,surfFoam(q).x)*(1.-smoothstep(.5,1.5,depth))+.06*(1.-smoothstep(.1,.9,depth)));
   vec3 dust=vec3(.62,.52,.36)*stirred*1.6;
-  lose+=dust*.55+stirred*.35;
+  // Bad weather stirs it up everywhere, the sea turns grey and green.
+  float muddy=weather.x*(.18+.82*weather.y);
+  vec3 murk=vec3(.13,.105,.092)*muddy;
+  dust+=murk;
+  lose+=dust*.55+stirred*.35+murk*.45+vec3(.02,.07,.09)*muddy;
   vec3 left=exp(-lose*way),end_=vec3(0.);
   if(!buried&&through<1.&&below<26.){
     // At the edge the floor is as dark as the wet sand beside it.

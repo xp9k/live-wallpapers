@@ -19,6 +19,7 @@ const vec3 palmCrown=vec3(${number(side-.3)},${number(tall+.4)},${number(back)})
 const vec2 palmTaps[8]=vec2[](vec2(.25,0.),vec2(-.319,.292),vec2(.049,-.557),vec2(.402,.524),vec2(-.738,-.13),vec2(.7,-.445),vec2(-.234,.871),vec2(-.446,-.859));
 // Share of the lamp that passes the crown and the trunk on its way to a point, 0..1.
 float palmLight(vec3 p){
+  if(weather.x>=1.)return 1.;
   vec3 c=(palmToMap*vec4(p,1.)).xyz;
   vec2 e=abs(c.xy-.5);
   if(max(e.x,e.y)>.5)return 1.;
@@ -45,6 +46,7 @@ float palmOpen(vec3 p){
 // The same map for the palm itself: a few looks close together, past the blade that asks.
 export const within=`
 float palmWithin(vec3 p,vec3 n,float gap){
+  if(weather.x>=1.)return 1.;
   vec3 c=(palmToMap*vec4(p+n*gap*.5,1.)).xyz;
   float sum=0.;
   for(int i=0;i<6;i++){

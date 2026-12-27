@@ -36,9 +36,13 @@ void main(){
   vec3 light=sky*(.85+.4*inner)+low*.32;
   // The lamp behind the viewer lights the side that is seen. The warm light of the photo is still in
   // the bark: there it would turn red.
-  albedo=mix(albedo,dot(albedo,vec3(.2126,.7152,.0722))*vec3(1.22,.98,.74),.65*wood*front);
+  albedo=mix(albedo,dot(albedo,vec3(.2126,.7152,.0722))*vec3(1.22,.98,.74),.65*wood*max(front,.85*weather.x));
+  albedo=mix(albedo,vec3(dot(albedo,vec3(.2126,.7152,.0722))),.28*weather.x*(1.-wood));
   light+=lamp*shade*mix(.05+(.80*up+.42*front)*inner,.05+.42*up+.5*front,wood);
-  vec3 c=albedo*light;
+  // Rain soaks the bark. Wet leaves are darker and mirror the grey sky.
+  albedo*=mix(1.,mix(.80,.60,wood),weather.w);
+  light+=flashLight(vec3(0.,0.,1.));
+  vec3 c=albedo*light+sky*weather.x*(.022+.035*weather.w)*(1.-wood)*(.3+.7*inner)*smoothstep(.02,.25,leaf.g);
   // Blades let the sun through: against the light they glow yellow-green.
   float edge=1.-textureLod(coverMap,vec2(uv.x,min(uv.y,.99)*(1216./2128.)),2.5).r;
   c+=(1.-wood)*albedo*vec3(1.25,1.4,.5)*lamp*shade*(.05+.10*up+.7*pow(ahead,24.))*(.25+.75*inner);

@@ -12,6 +12,7 @@ uniform vec4 cloudCover;                      // from which number of the map on
 uniform vec3 moonLit;                         // unit vector from the moon to the sun
 uniform vec2 disc;                            // power of the sun, how clear the moon is
 uniform float dark;                           // how much the eye has given up colours, 0..1
+uniform vec3 deckLight;                       // radiance below a thin deck of grey clouds
 uniform sampler2D airMap,noiseMap,cloudMap,veilMap;
 const float PI=3.14159265;
 out vec4 colour;

@@ -28,6 +28,9 @@ void main(){
     skin=mix(skin*(.8+.4*textureGrad(palmFibre,at*vec2(1.,.12),right,above*.12).r),vec3(.17,.115,.065),.55*smoothstep(.56,.76,scuff));
     gloss=.07;
   }
+  // Bark soaks up the rain.
+  skin*=1.-.38*weather.w;
+  gloss+=.03*weather.w;
   float open=palmV.w*hollow,facing=dot(n,toLamp);
   vec3 light=lampTint*palmCloud*palmWithin(palmP,normalize(palmN),.06),h=normalize(toLamp+v);
   vec3 c=skin*(light*max(0.,facing)+skyLight(n)*open);

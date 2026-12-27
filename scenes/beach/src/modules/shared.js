@@ -2,6 +2,7 @@ import * as T from '../../../../build/libs/three/three.module.min.js'
 import {shore} from './layout.js'
 import {airflow} from './wind.js'
 import {lamp} from './light.js'
+import {weatherField} from './weather-field.js'
 import {skyField} from './sky-field.js'
 import {palmShadow} from './palm-shadow.js'
 import {surfField} from './surf-field.js'
@@ -10,7 +11,7 @@ import {swellGLSL} from './waves.js'
 
 // Everything that one part of the scene may ask of another, in GLSL. The driver drops what a
 // shader does not use.
-const fields=[shore,airflow,{glsl:swellGLSL,uniforms:{}},lamp,skyField,palmShadow,surfField,sandField]
+const fields=[shore,airflow,{glsl:swellGLSL,uniforms:{}},lamp,weatherField,skyField,palmShadow,surfField,sandField]
 export const common='precision highp float;precision highp sampler2D;precision highp sampler2DShadow;precision highp sampler3D;\n'+fields.map(one=>one.glsl).join('\n')
 export const uniforms=()=>Object.assign({},...fields.map(one=>one.uniforms))
 // A material that knows the shore, the air and the light. Own uniforms are added to the shared ones.

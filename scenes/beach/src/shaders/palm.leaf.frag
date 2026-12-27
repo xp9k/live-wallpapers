@@ -17,6 +17,8 @@ void main(){
   float shade=(.8+.4*fract(chance*31.7))*(1.+.07*sin(u*(4.+11.*chance)+chance*50.))*(1.+.10*fine*sin(palmV.x*31.)*sin(palmV.x*13.+chance*9.)),rib=(1.-smoothstep(.06,.2,abs(palmV.x)))*(1.-smoothstep(.15,.5,fwidth(palmV.x)))*(1.-u);
   bool under=dot(n,v)<0.;
   vec3 look=under?-n:n,skin=mix((under?below:top)*shade,vec3(.24,.26,.09),.5*rib),pass=through*shade*(1.-.8*rib);
+  // Rain makes the leaves darker and glossy.
+  skin*=1.-.22*weather.w;
   float facing=dot(look,toLamp),open=palmO.x;
   vec3 light=lampTint*(palmO.y*palmWithin(palmP,look*sign(facing),.035));
   vec3 c=light*(skin*max(0.,facing)+pass*max(0.,-facing));
@@ -28,6 +30,6 @@ void main(){
   c+=light*max(0.,facing)*f*rough/(4.*q*q*max(.1,nv+facing-nv*facing));
   // The lamp behind the leaf lights up the edges that turn away.
   c+=light*(.16+.5*phase.w)*pow(1.-nv,3.)*smoothstep(.1,.9,-dot(v,toLamp));
-  c+=skyAt(vec3(r.x,abs(r.y),r.z),3.5)*(.05+.5*pow(1.-nv,5.))*open*smoothstep(-.5,.4,r.y)*(under?.5:1.);
+  c+=skyAt(vec3(r.x,abs(r.y),r.z),3.5)*(.05+.035*weather.w+.5*pow(1.-nv,5.))*open*smoothstep(-.5,.4,r.y)*(under?.5:1.);
   gl_FragColor=vec4(c,palmV.w);
 }

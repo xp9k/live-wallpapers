@@ -3,7 +3,7 @@ import * as T from '../../../build/libs/three/three.module.min.js'
 import {createScene} from '../src/modules/scene.js'
 import '../src/modules/picture.js'
 import {defaults,assign} from '../src/modules/settings.js'
-const settings={...defaults,timeMode:'manual'}
+const settings={...defaults,timeMode:'manual',weather:'sunny'}
 window.studio={T,settings,async open(options,names){
   assign(settings,options)
   settings.timeMode='manual'

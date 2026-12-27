@@ -21,21 +21,27 @@ vec3 skyToward(vec2 place){
   return vec3(sin(a)*cos(e),sin(e),-cos(a)*cos(e));
 }
 // Radiance of the sky in a direction, blurred by lod. Directions below the horizon see its edge.
-vec3 skyAt(vec3 d,float lod){return textureLod(skyMap,skyPlace(d),lod).rgb;}
+vec3 skyAt(vec3 d,float lod){
+  vec3 c=textureLod(skyMap,skyPlace(d),lod).rgb;
+  // The panorama is drawn too seldom for lightning.
+  if(weatherFlash.w>0.)c+=rainGlow(d)+flashTint*weatherFlash.w*.35*exp(-70./(1.+lod*lod)*(1.-dot(d,weatherFlash.xyz)))/(1.+.7*lod*lod);
+  return c;
+}
 // Light of the whole sky and of the ground on a white sheet with this normal.
 vec3 skyLight(vec3 n){
   return max(vec3(0.),skySH[0]+skySH[1]*n.y+skySH[2]*n.z+skySH[3]*n.x+skySH[4]*(n.x*n.y)+skySH[5]*(n.y*n.z)
-    +skySH[6]*(3.*n.z*n.z-1.)+skySH[7]*(n.x*n.z)+skySH[8]*(n.x*n.x-n.y*n.y));
+    +skySH[6]*(3.*n.z*n.z-1.)+skySH[7]*(n.x*n.z)+skySH[8]*(n.x*n.x-n.y*n.y))+flashLight(n);
 }
 // The shade map is drawn around the eye and reaches to the horizon: fine near, coarse far.
 vec2 skyShadePlace(vec2 q){return .5+.5*q/(length(q)+600.);}
 // Share of the lamp that passes the clouds on its way to a point.
-float cloudLight(vec3 p){return textureLod(cloudShade,skyShadePlace(p.xz-skyShadeMove),0.).r;}
-// Air between the eye and a far point. The sea ends at the horizon, seven kilometres away.
+float cloudLight(vec3 p){return weather.x>=1.?1.:textureLod(cloudShade,skyShadePlace(p.xz-skyShadeMove),0.).r;}
+// Air and rain between the eye and a far point. The sea ends at the horizon, seven kilometres away.
 vec3 haze(vec3 colour,vec3 p,vec3 eye){
   vec3 way=p-eye;
   float far=min(length(way),7500.);
   vec3 pass=exp(-far*vec3(1.35e-5,2.1e-5,4.0e-5));
-  return mix(skyAt(vec3(way.x,.012*length(way.xz),way.z)/length(way.xz),1.),colour,pass);
+  vec3 rim=skyAt(vec3(way.x,.012*length(way.xz),way.z)/length(way.xz),1.);
+  return mix(rim,mix(rim,colour,pass),rainPass(far,vec2(way.x/max(1.,-way.z),-1.)));
 }
 `}

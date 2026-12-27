@@ -1,17 +1,18 @@
 'use strict';
 // Checks of the beach for build/verify.cjs. In Chromium: Lively menu, limits, both versions of the
-// scene (light by time, the path of sun and moon on the water, wind, surf and still air, frame rate,
-// pauses, resize, a lost video card), the switch between them and a computer without WebGL 2.
+// scene (light by time, the path of sun and moon on the water, weather, wind, surf and still air, frame
+// rate, pauses, resize, a lost video card), the switch between them and a computer without WebGL 2.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {defaults, choices, moons} = require('../src/modules/settings.js');
 const {heavens} = require('../src/modules/heavens.js');
+const {climate, kinds, chance, lightning} = require('../src/modules/weather.js');
 const {view, crop} = require('../src/modules/layout.js');
 
 const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality String ultra', 'fps Double 30',
   'timeMode String auto', 'hour Double 17', 'mode String 3d', 'load String free', 'resolution String full',
-  'edges String smooth', 'water String full', 'sunrise Double 175', 'moon String half', 'clouds String some',
+  'edges String smooth', 'water String full', 'sunrise Double 175', 'moon String half', 'weather String random', 'clouds String some',
   'paused Bool false', 'autoPause Bool true'];
 // Where a body stands in the picture, in shares of its size.
 const place = ([x, y, z]) => [.5 - x / z * view.focal / view.width, (view.horizon + y / z * view.focal) / view.height];
@@ -45,10 +46,78 @@ function checkSky() {
   }
 }
 
+// The weather passes from one state into another without a jump, also when it goes by itself, and never
+// brings less wind or waves than the user wants. Lightning depends on nothing but the time and has at
+// most two strokes in any second.
+function checkWeather() {
+  for (const [wind, waves] of [[1, 1], [0, 0], [.4, 1.7], [2, 2]]) {
+    const own = {...defaults, weather: 'sunny', wind, waves}, {now, leap, step} = climate(own);
+    let before;
+    const follow = text => {
+      for (const name of ['level', 'cover', 'thick', 'rain', 'wind', 'waves', 'storm', 'wet']) {
+        assert.ok(!before || Math.abs(now[name] - before[name]) < .05, `${text}: ${name} jumps from ${before?.[name]} to ${now[name]}`);
+      }
+      assert.ok(now.wind >= wind && now.waves >= waves, `${text}: less wind or waves than ${[wind, waves]}: ${[now.wind, now.waves]}`);
+      before = {...now};
+    };
+    leap(0);
+    assert.deepEqual([now.wind, now.waves, now.rain], [wind, waves, 0], 'Sunshine leaves wind and waves alone');
+    let time = 0;
+    for (const weather of ['storm', 'sunny', 'rain', 'changes', 'shower', 'overcast', 'storm']) {
+      own.weather = weather;
+      for (let i = 0; i < 1800; i++) { step(time += 1 / 30, 1 / 30); follow('To ' + weather); }
+      if (weather !== 'changes') assert.equal(now.level, kinds[weather], 'One minute is enough: ' + weather);
+    }
+    assert.ok(wind !== 1 || now.wind > 1.2 && now.waves > 1.2, 'A storm has more wind and waves: ' + [now.wind, now.waves]);
+    own.weather = 'changes';
+    before = null;
+    const met = new Set();
+    for (let second = 0; second < 7200; second++) { leap(second); follow('Second ' + second); met.add(now.level); }
+    assert.ok(Object.values(kinds).every(level => met.has(level)), 'The weather that changes by itself shows every state');
+  }
+  // Random weather: every state in some weeks, sunshine most, a storm least, and no way between two states is
+  // shorter than two minutes. The same moment always has the same weather.
+  const begin = 1.8e9, days = 60, step = 5, spent = {};
+  let last = chance(begin);
+  for (let second = 0; second < days * 86400; second += step) {
+    const level = chance(begin + second);
+    assert.ok(Math.abs(level - last) <= step / 110, 'Random weather changes suddenly at ' + second);
+    if (Number.isInteger(level)) spent[level] = (spent[level] ?? 0) + step / days / 86400;
+    last = level;
+  }
+  assert.ok(spent[0] > .3 && spent[0] < .55 && spent[4] > .03 && spent[4] < .14 && [1, 2, 3].every(level => spent[level] > .05), 'Shares of the random weather: ' + JSON.stringify(spent));
+  assert.equal(chance(begin + 7777), chance(begin + 7777));
+  // From sunshine to a storm and back: at once at the start, slowly after a pause of any length, quickly only
+  // when the user chooses.
+  const find = wanted => { let at = begin; while (chance(at) !== wanted) at += 60; return at; };
+  const own = {...defaults}, clock = {at: find(kinds.storm)}, sky = climate(own, () => clock.at);
+  assert.equal(own.weather, 'random', 'The weather is random by default');
+  const run = seconds => { const from = sky.now.level; for (let i = 0; i < seconds * 30; i++) sky.step(0, 1 / 30); return Math.abs(sky.now.level - from); };
+  sky.leap(0);
+  assert.equal(sky.now.level, kinds.storm, 'The start shows the weather of the clock');
+  clock.at = find(kinds.sunny);
+  assert.ok(run(10) < .15, 'After a pause the storm must not end suddenly');
+  clock.at = find(kinds.storm);
+  sky.leap(0);
+  own.weather = 'sunny';
+  run(8);
+  assert.equal(sky.now.level, kinds.sunny, 'The choice of the user comes quickly');
+  own.weather = 'random';
+  run(8);
+  assert.equal(sky.now.level, kinds.storm, 'Random weather that was chosen comes quickly');
+  clock.at = find(kinds.sunny);
+  assert.ok(run(10) < .15, 'Then it changes slowly again');
+  const rate = 50, power = Array.from({length: 6 * 3600 * rate}, (_, i) => lightning(i / rate).power), strokes = [];
+  for (let i = 1; i < power.length - 1; i++) if (power[i] > .1 && power[i] > power[i - 1] && power[i] >= power[i + 1]) strokes.push(i / rate);
+  assert.ok(strokes.length > 100 && strokes.every((at, k) => k < 2 || at - strokes[k - 2] > 1), 'Lightning: more than two strokes in a second');
+  for (let i = power.length - 1; i > 0; i -= 997) assert.equal(lightning(i / rate).power, power[i], 'Lightning is not the same again at ' + i / rate);
+}
+
 async function check({browser, url, out, json}) {
   checkSky();
+  checkWeather();
   const menu = json('LivelyProperties.json');
-  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'sunrise', 'moon', 'clouds', 'wind', 'waves', 'light', 'quality',
+  assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'sunrise', 'moon', 'weather', 'clouds', 'wind', 'waves', 'light', 'quality',
     'load', 'resolution', 'edges', 'water', 'fps', 'paused']);
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const errors = [], requests = [];
@@ -65,16 +134,19 @@ async function check({browser, url, out, json}) {
   // Lively sends every saved value after the page has loaded.
   const lively = values => page.evaluate(v => { for (const [name, value] of Object.entries(v)) livelyPropertyListener(name, value); }, values);
   // Mean brightness 0..255 of parts [x, y, width, height] of a moment, or how much they differ
-  // from another moment. Read in the task that drew the picture.
-  const look = (parts, one, other) => page.evaluate(([parts, moments]) => {
+  // from another moment. from: a moment before it, so that the scene begins anew. Without a time nothing is
+  // moved. weights of red, green and blue: [-1, 0, 1] gives how far from grey the parts are.
+  // Read in the task that drew the picture.
+  const look = (parts, one, other, weights = [1 / 3, 1 / 3, 1 / 3]) => page.evaluate(([parts, moments, [red, green, blue]]) => {
     const copy = document.createElement('canvas'), scene = document.getElementById('scene');
     const w = copy.width = 640, h = copy.height = 360, context = copy.getContext('2d', {willReadFrequently: true});
-    const [a, b] = moments.map(({time, ...values}) => {
+    const [a, b] = moments.map(({from, time, ...values}) => {
       beachWallpaper.configure(values);
+      beachWallpaper.seek(from);
       beachWallpaper.seek(time);
       context.drawImage(scene, 0, 0, w, h);
       const {data} = context.getImageData(0, 0, w, h);
-      return Float32Array.from({length: w * h}, (_, i) => (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3);
+      return Float32Array.from({length: w * h}, (_, i) => red * data[4 * i] + green * data[4 * i + 1] + blue * data[4 * i + 2]);
     });
     return parts.map(([x, y, width, height]) => {
       let sum = 0, count = 0;
@@ -83,8 +155,8 @@ async function check({browser, url, out, json}) {
       }
       return sum / count;
     });
-  }, [parts, other ? [one, other] : [one]]);
-  const whole = [0, 0, 1, 1], normal = {...defaults, timeMode: 'manual', quality: 'high'};
+  }, [parts, other ? [one, other] : [one], weights]);
+  const whole = [0, 0, 1, 1], normal = {...defaults, timeMode: 'manual', quality: 'high', weather: 'sunny'};
 
   // What both versions of the scene must do.
   async function checkScene(mode, screenshot) {
@@ -117,8 +189,30 @@ async function check({browser, url, out, json}) {
     for (const clouds of choices.clouds) cover.push((await look([[0, 0, .6, .33]], {...at, hour: 12, clouds}))[0]);
     assert.ok(cover.every((white, k) => !k || white > cover[k - 1] + 1), `${mode}, amount of clouds: ${cover}`);
 
-    // Wind moves the palm, waves the shore. Without both everything stands still.
+    // Every weather is drawn. A storm has a darker sky, nearly without blue. No lightning at this moment.
     const palm = [.72, .03, .27, .3], surf = [.05, .55, .6, .17], sand = [.03, .9, .3, .09];
+    const above = [0, 0, .6, .33], sky = {};
+    assert.equal(lightning(at.time).power, 0, 'The checks need a moment without lightning');
+    for (const weather of choices.weather.filter(name => name !== 'random')) {
+      const moment = {...at, hour: 12, weather};
+      sky[weather] = [...await look([above], moment), ...await look([above], moment, null, [-1, 0, 1])];
+      assert.deepEqual([errors, (await stats()).ready], [[], true], `${mode}, ${weather}`);
+    }
+    const {sunny, overcast, storm} = sky;
+    assert.ok(storm[0] > 20 && storm[0] < sunny[0] * .9 && storm[0] < overcast[0] * .85 && storm[1] < sunny[1] / 3, `${mode}, light and blue of the sky: ${JSON.stringify(sky)}`);
+
+    // A paused scene shows a new weather at once, without another call. Rain falls the same every time.
+    // The surf of the 3D version is left out: about one time in twenty it is not the same, in sunshine too.
+    const still = [above, palm, sand, ...mode === '3d' ? [] : [surf]];
+    for (const [weather, next] of [['sunny', 'storm'], ['storm', 'sunny']]) {
+      await look([whole], {...at, hour: 12, weather, from: 60});
+      const late = await look(still, {weather: next}, {weather: next, from: 60, time: at.time});
+      assert.ok(Math.max(...late) < .1, `${mode}, paused, from ${weather} to ${next}: ${late}`);
+    }
+    const wet = await look(still, {...at, hour: 12, weather: 'rain', from: 60}, {from: 90, time: at.time});
+    assert.ok(Math.max(...wet) < .1, `${mode}, rain is not the same again: ${wet}`);
+
+    // Wind moves the palm, waves the shore. Without both everything stands still.
     const [crown, shore, ground] = await look([palm, surf, sand], {...at, hour: 17}, {hour: 17, time: 10.3});
     assert.ok(crown > 1 && shore > 3 && ground < shore / 6, `${mode}, motion: ${[crown, shore, ground]}`);
     const [calm] = await look([whole], {...at, hour: 12, wind: 0, waves: 0}, {time: 12});
@@ -193,7 +287,7 @@ async function check({browser, url, out, json}) {
 
   // The surf is alive in the first picture, the same as when the scene returns to that moment.
   for (const mode of ['3d', '2.5d']) {
-    await page.goto(url + '?hour=12&quality=high&paused=1&mode=' + mode);
+    await page.goto(url + '?hour=12&quality=high&weather=sunny&paused=1&mode=' + mode);
     await ready();
     const moment = {...normal, mode, hour: 12, time: 0}, shore = [[.05, .55, .6, .17]];
     const [first] = await look(shore, moment);
@@ -206,21 +300,25 @@ async function check({browser, url, out, json}) {
   await page.goto(url + '?hour=17&time=4.1&paused=1');
   await ready();
   let now = await stats();
-  assert.deepEqual([now.paused, now.settings.timeMode, now.time, now.hour], [true, 'manual', 4.1, 17]);
+  assert.deepEqual([now.paused, now.settings.timeMode, now.time, now.hour, now.settings.weather], [true, 'manual', 4.1, 17, 'random']);
   await lively(Object.fromEntries(Object.entries(menu).map(([name, item]) => [name, item.value])));
   now = await stats();
   assert.deepEqual(now.settings, defaults, 'The Lively menu starts with the defaults of the scene');
   assert.equal(now.paused, false);
-  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, load: 2, resolution: 1, edges: 1, water: 1, sunrise: 90, moon: 4, clouds: 3, timeMode: 1, hours: 18, minutes: 30, fps: 24});
+  for (const [index, weather] of choices.weather.entries()) {
+    await lively({weather: index});
+    assert.equal((await stats()).settings.weather, weather, 'Lively sends the index of the weather');
+  }
+  await lively({paused: true, wind: 55, waves: 170, light: 90, quality: 0, load: 2, resolution: 1, edges: 1, water: 1, sunrise: 90, moon: 4, weather: 4, clouds: 3, timeMode: 1, hours: 18, minutes: 30, fps: 24});
   now = await stats();
   assert.deepEqual(now.settings, {wind: .55, waves: 1.7, light: .9, quality: 'eco', timeMode: 'manual', hour: 18.5, fps: 24, mode: '3d',
-    load: 'low', resolution: 'medium', edges: 'plain', water: 'simple', sunrise: 90, moon: 'full', clouds: 'many'});
+    load: 'low', resolution: 'medium', edges: 'plain', water: 'simple', sunrise: 90, moon: 'full', weather: 'storm', clouds: 'many'});
   assert.deepEqual([now.hour, now.paused], [18.5, true]);
-  await lively({quality: 99, hours: null, minutes: null, hour: null, unknown: 10, toString: 1});
-  await configure({waves: -1, wind: 3, fps: 0, light: 'x', quality: 'invalid', sunrise: 400, moon: 'x', clouds: 9});
+  await lively({quality: 99, weather: 7, hours: null, minutes: null, hour: null, unknown: 10, toString: 1});
+  await configure({waves: -1, wind: 3, fps: 0, light: 'x', quality: 'invalid', sunrise: 400, moon: 'x', weather: 'x', clouds: 9});
   now = await stats();
-  assert.deepEqual([now.settings.waves, now.settings.wind, now.settings.fps, now.settings.light, now.settings.quality, now.settings.sunrise, now.settings.moon, now.settings.clouds, now.hour],
-    [0, 2, 15, .9, 'eco', 360, 'full', 'many', 18.5], 'Limits and wrong values');
+  assert.deepEqual([now.settings.waves, now.settings.wind, now.settings.fps, now.settings.light, now.settings.quality, now.settings.sunrise, now.settings.moon,
+    now.settings.weather, now.settings.clouds, now.hour], [0, 2, 15, .9, 'eco', 360, 'full', 'storm', 'many', 18.5], 'Limits and wrong values');
   await configure({timeMode: 'cycle', hour: 17});
   await seek(35);
   assert.equal((await stats()).hour, 0, 'A day in two minutes');
@@ -263,6 +361,6 @@ async function check({browser, url, out, json}) {
   assert.ok(!still.ready && still.width > 0 && still.scene === '0', 'Without WebGL 2 the still picture stays: ' + JSON.stringify(still));
 
   assert.deepEqual(errors, []);
-  console.log('PASS beach: Lively menu, limits, 3D and 2.5D (light by time, sun and moon with their path, wind, surf, still air, frame rate, pauses, resize, restored video card), switch of the version, still picture without WebGL 2');
+  console.log('PASS beach: Lively menu, limits, 3D and 2.5D (light by time, sun and moon with their path, weather from sunshine to a storm, wind, surf, still air, frame rate, pauses, resize, restored video card), switch of the version, still picture without WebGL 2');
 }
 module.exports = {id, pictures, saved, check};

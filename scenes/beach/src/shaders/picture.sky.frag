@@ -1,4 +1,5 @@
-uniform sampler2D moonMap;
+uniform sampler2D moonMap,deckMap;
+uniform vec4 deckPlace;
 uniform vec2 night; // power of the stars, how much they twinkle
 vec3 stars(vec3 d){
   // A dome of cells, each with one star. Few are bright: the power of the brightness is steep.
@@ -27,6 +28,9 @@ void main(){
   float pixel=grainOf()/1836.;
   vec3 d=look(px);
   vec3 air=airAt(d),c=air;
+  // Behind a closed deck nothing else is seen.
+  vec4 grey=weather.x>0.?deckFrom(deckMap,vec2(gl_FragCoord.x/canvas.x,(1.-gl_FragCoord.y/canvas.y)/deckPlace.z)):vec4(0.,0.,0.,1.);
+  if(grey.a<=0.){colour=vec4(develop(grey.rgb+glare(d))+dither(),1.);return;}
   float open=1.;
   vec3 beyond=vec3(0.);
   if(disc.y>0.)beyond+=moonFace(d,pixel,open);
@@ -41,6 +45,7 @@ void main(){
   }
   vec4 heaps=clouds(d,air,pixel);
   c=c*heaps.a+heaps.rgb;
+  c=c*grey.a+grey.rgb;
   c+=glare(d);
   colour=vec4(develop(c)+dither(),1.);
 }
