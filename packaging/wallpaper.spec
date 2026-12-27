@@ -70,6 +70,10 @@ done
 %{wallpapers}/*
 
 %changelog
+* Sun Dec 27 2026 xp9k (https://github.com/xp9k) - 2.5.1-1
+- In Station the cat shifts its weight as it climbs the branch and steps
+  across the gap to the roof. Its paws stay in place while bearing weight.
+
 * Sat Dec 26 2026 xp9k (https://github.com/xp9k) - 2.5.0-1
 - New scene: Station, an abandoned country station painted in anime style, with wind,
   small animals, clouds and the light of the whole day.

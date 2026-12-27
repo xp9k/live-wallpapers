@@ -70,10 +70,12 @@ export function ledge(points,size){
   const line=curve(points.flat(),false,10),n=line.length/2,sum=[0],turn=points[points.length-1][0]<points[0][0]?0:180
   for(let i=1;i<n;i++)sum.push(sum[i-1]+Math.hypot(line[2*i]-line[2*i-2],line[2*i+1]-line[2*i-1])/size)
   const length=sum[n-1],on=done=>{
-    let i=1;while(i<n-1&&sum[i]<done)i++
-    const t=clamp((done-sum[i-1])/(sum[i]-sum[i-1]||1));return [mix(line[2*i-2],line[2*i],t),mix(line[2*i-1],line[2*i+1],t)]
+    let lo=0,i=n-1
+    while(i-lo>1){const mid=(lo+i)>>1;if(sum[mid]<done)lo=mid;else i=mid}
+    const t=(done-sum[i-1])/(sum[i]-sum[i-1]||1);return [mix(line[2*i-2],line[2*i],t),mix(line[2*i-1],line[2*i+1],t)]
   }
-  return {length,first:turn,last:turn,at(done){
+  return {length,first:turn,last:turn,on,at(done){
+    done=clamp(done,0,length)
     // A stiff body on a bent limb: it lies as the line does between two points of it. At its ends the line goes straight on.
     const [x,y]=on(done),k=Math.min(11,Math.max(4,Math.min(done,length-done))),a=on(Math.max(0,done-k)),b=on(Math.min(length,done+k))
     return {x,y,scale:size,turn,lean:Math.atan((b[1]-a[1])/(b[0]-a[0]||1))/rad}
@@ -87,10 +89,10 @@ export function covered(t,length,speed){
   return t>=all?length:t>all-soft?length-from(all-t):from(Math.max(0,t))
 }
 // Moves a foot with its leg: forward, up, heel: 0..1 rolling off, turned: degrees round the middle of the body.
-function foot(p,side,front,f,u,heel,turned){
+function foot(p,side,front,f,u,heel,turned,lateral=0){
   const move=(name,df,du,share)=>{
-    const j=p[name+side],a=turned*share*rad,c=Math.cos(a),s=Math.sin(a),x=j[0]+df
-    j[1]+=du;j[0]=x*c-j[2]*s;j[2]=j[2]*c+x*s
+    const j=p[name+side],a=turned*share*rad,c=Math.cos(a),s=Math.sin(a),x=j[0]+df,z=j[2]+lateral*share
+    j[1]+=du;j[0]=x*c-z*s;j[2]=z*c+x*s
   }
   if(front){move('paw',f,u,1);move('wrist',f*.82+u*.5,u*1.15,.9);move('elbow',f*.3+u*.35,u*.45,.35);move('shoulder',f*.1,0,0)}
   else{move('toe',f,u,1);move('heel',f*.98,u*1.1+heel*1.3,1);move('hock',f*.82,u*.9+heel*.8,.9);move('knee',f*.34+u*.5,u*.4,.4);move('thigh',f*.08,0,0)}
@@ -98,6 +100,7 @@ function foot(p,side,front,f,u,heel,turned){
 // The same body as in a mirror: who looks to the right is the picture of one who looks to the left, so a
 // pose is good for both. The switch comes at the headings 90 and -90, where it is not seen.
 const flipped=turn=>Math.cos(turn*rad)<-1e-6,other={N:'F',F:'N'}
+export const mirrorShare=turn=>ease(.5-Math.cos(turn*rad)/(2*Math.sin(step*rad)))
 function mirror(p){
   for(const key in p){
     const j=p[key],side=key[key.length-1]
@@ -120,8 +123,35 @@ export const gaits={
   // The hind feet push off together, the fore feet come down one after the other.
   bound:{order:[0,.46,.1,.56],duty:.34,bounce:0}
 }
+// Fit whole cycles to the trip. The first and last prints are under the standing
+// animal, the others under its centre halfway through each supporting phase.
+function footprints(p,road,here,done,t,speed,cycle,duty,lift,flip,stance){
+  const {length}=road
+  const all=lasting(length,speed),swing=1-duty,rounds=Math.max(1,Math.round(all*speed/cycle))
+  const period=all/(rounds-.25+swing),phase=t/period
+  feet.forEach(([side,front],n)=>{
+    const offset=n*.25,k=clamp(Math.floor(phase-offset),0,rounds-1)
+    const print=i=>i<0?0:i>=rounds-1?length:covered((i+offset+swing+duty/2)*period,length,speed)
+    const s=clamp((phase-offset-k)/swing),a=print(k-1),b=print(k)
+    const high=Math.sin(s*Math.PI)*lift*clamp((b-a)/(cycle*.55)),leg=flip?other[side]:side
+    // On the platform interpolate between prints in the ground plane. On a
+    // ledge the entire drawing tilts, so measure along the ledge instead.
+    const from=road.at(a),to=road.at(b),u=ease(s),heading=from.turn+ways(from.turn,to.turn)*u
+    stance(p,leg,front,heading)
+    if(road.grip){
+      road.grip(p,leg,front,here,from,to,s,high)
+    }else if(here.lean!==undefined){
+      foot(p,leg,front,mix(a,b,u)-done,high,0,0)
+    }else{
+      const dx=(mix(from.x,to.x,u)-here.x)/here.scale,dz=(mix(from.y,to.y,u)-here.y)/(here.scale*low)
+      const c=Math.cos(heading*rad),sn=Math.sin(heading*rad)
+      foot(p,leg,front,dz*sn-dx*c,high,0,ways(here.turn,heading),dx*sn+dz*c)
+    }
+  })
+  return phase
+}
 // Puts the body on its way after t seconds. Gives where it is, "phase" of the steps and "going", 0..1.
-export function walk(p,road,t,{gait=gaits.walk,speed,wide,lift},flip){
+export function walk(p,road,t,{gait=gaits.walk,speed,wide,lift},flip,stance){
   const {length}=road,all=lasting(length,speed),done=covered(t,length,speed),cycle=wide/gait.duty,here=road.at(done)
   // The k-th print of a foot on the way. Before the first real step it stands where it stood.
   const land=(k,n)=>(k-gait.order[n])*cycle,print=(k,n)=>land(k,n)<cycle*.18?0:Math.min(length,land(k,n)+wide/2)
@@ -131,7 +161,8 @@ export function walk(p,road,t,{gait=gaits.walk,speed,wide,lift},flip){
     const b=print(k+1,n),from=Math.max(0,lifted),s=clamp((d-from)/(land(k+1,n)-from))
     return [mix(a,b,ease(s)),Math.sin(s*Math.PI)*lift*Math.min(1,(b-a)/wide*1.6),0]
   }
-  feet.forEach(([side,front],n)=>{
+  const phase=stance?footprints(p,road,here,done,t,speed,cycle,gait.duty,lift,flip,stance):done/cycle
+  if(!stance)feet.forEach(([side,front],n)=>{
     // At the end the feet close up one by one.
     const last=all-.66+[0,1,2,3][n]*.13
     let [at,up,heel]=stand(done,n)
@@ -142,7 +173,7 @@ export function walk(p,road,t,{gait=gaits.walk,speed,wide,lift},flip){
     // In a bend the feet stay nearer to the line of the body than they would: else the legs stand wide apart.
     foot(p,flip?other[side]:side,front,at-done,up,heel*Math.min(1,(length-done)/wide),ways(here.turn,road.at(at).turn)*.65)
   })
-  const phase=done/cycle,going=ease(t/.3)*ease((all-t)/.35),beat=Math.sin(phase*Math.PI*4)*gait.bounce*going
+  const going=ease(t/.3)*ease((all-t)/.35),beat=Math.sin(phase*Math.PI*4)*gait.bounce*going
   if(gait===gaits.trot){
     // Both ends rise together when a pair of feet pushes off.
     for(const key of ['hip','mid','chest','neck'])p[key][1]+=beat
@@ -158,11 +189,15 @@ export function walk(p,road,t,{gait=gaits.walk,speed,wide,lift},flip){
 // far behind would cross the others.
 export const turning=(from,to)=>.5+Math.abs(ways(from,to))/105
 const turned=(sweep,s)=>sweep*mix(s,ease(s),.7)
-export function turn(p,from,to,t,lift=2.4,flip){
+export function turn(p,from,to,t,lift=2.4,flip,stance){
   const all=turning(from,to),sweep=ways(from,to),rounds=Math.max(1,Math.round(Math.abs(sweep)/28)),s=clamp(t/all),body=turned(sweep,s)
   feet.forEach(([side,front],n)=>{
     const r=Math.min(s*rounds,rounds-1e-6),k=clamp((r%1-[0,.22,.44,.66][n])/.34),high=Math.min(1,Math.abs(sweep)/20)
-    foot(p,flip?other[side]:side,front,0,Math.sin(k*Math.PI)*lift*high,0,sweep*(Math.floor(r)+ease(k))/rounds-body)
+    // On a pivot, move the outside paw out of the way first at each end.
+    const swap=stance?(front?sweep<0:sweep>0):flip
+    const leg=swap?other[side]:side,angle=sweep*(Math.floor(r)+ease(k))/rounds
+    stance?.(p,leg,front,from+angle)
+    foot(p,leg,front,0,Math.sin(k*Math.PI)*lift*high,0,angle-body)
   })
   return p.turn[0]=from+body
 }
@@ -187,7 +222,7 @@ export const open=turn=>{const t=ways(0,turn);return Math.abs(t)>179||t>157.5?15
 // Where it is after t seconds of a step: x, y, scale.
 export const where=({act,data},t)=>act==='walk'?data.road.at(covered(t,data.road.length,data.pace.speed)):data.at
 // Puts a pose, drawn for the heading "rest", on its place at the moment t of a step.
-export function carry(p,out,{act,data,length},t,rest,lift){
+export function carry(p,out,{act,data,length},t,rest,lift,stance){
   const spot=where({act,data},t),{x,y,scale,lean=0}=spot
   out.x=x;out.y=y;out.scale=scale;out.lean=lean
   if(act!=='walk'&&act!=='turn'){
@@ -196,14 +231,17 @@ export function carry(p,out,{act,data,length},t,rest,lift){
     if(flip)mirror(p)
     return null
   }
-  const at=clamp(t/length),now=act==='walk'?spot.turn:data.from+turned(data.turn-data.from,at),flip=flipped(now),own=(p.look[0]-rest)*(flip?-1:1)
-  if(flip)mirror(p)
+  const at=clamp(t/length),now=act==='walk'?spot.turn:data.from+turned(data.turn-data.from,at)
+  // With independent footprints the order of the legs stays fixed for the entire move.
+  const flip=flipped(stance?(act==='walk'?data.road.first:data.from):now)
+  const own=(p.look[0]-rest)*(stance?1-2*mirrorShare(now):flip?-1:1)
+  if(!stance&&flip)mirror(p)
   if(act==='turn'){
-    turn(p,data.from,data.turn,t,lift,flip)
+    turn(p,data.from,data.turn,t,lift,flip,stance)
     p.look[0]=data.from+(data.turn-data.from)*ease(at*1.9)+own
     return null
   }
-  const steps=walk(p,data.road,t,data.pace,flip)
+  const steps=walk(p,data.road,t,data.pace,flip,stance)
   // The head knows the way first.
   p.look[0]=mix(data.road.at(steps.done+30).turn,steps.turn,.3)+own
   return steps

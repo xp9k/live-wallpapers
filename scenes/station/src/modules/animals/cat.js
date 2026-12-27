@@ -2,8 +2,9 @@ import {leaning,painter,under,curve,closed,blob,stroke,oval,lit,shaded,deep,line
 import {facing,skull,chain,clamp,mix,ease,hold,sometimes,chance} from './body.js'
 import {pelt} from './fur.js'
 import {life,travel,glance} from './life.js'
-import {way,ledge,place,here,face,go,open,where,carry,axis,toward,shade,hedge} from './way.js'
+import {way,ledge,place,here,face,go,open,where,carry,axis,toward,shade,hedge,mirrorShare} from './way.js'
 import {behind} from './tree.js'
+import {limbRoad,balance,branchShadow} from './cat-climb.js'
 import {platform} from '../layout.js'
 
 // The cat of the station: a calico with a short face and a long memory for warm stones.
@@ -12,13 +13,14 @@ const fur='#f5eddd',ginger='#db9650',dark='#54433f',pink='#e8a294',rose='#cf8171
 // Poses. The cat looks to the left; N is the side at the viewer, F the far side.
 const stand={
   turn:[22.5],hip:[-12,19.6,0,6.5],mid:[0,18.4,0,6.9],chest:[10.5,19.4,0,6.7],neck:[16.5,25,0,4.6],
-  thighN:[-12.5,15.5,3,5.6],kneeN:[-9,10.5,3.8,3.3],hockN:[-15.5,6.4,4,1.8],heelN:[-14.6,2.2,4,1.6],toeN:[-11.6,1.7,4,1.9],
-  thighF:[-10.5,15,-3,5],kneeF:[-6,10.5,-3.4,3.2],hockF:[-11.5,6.4,-3.6,1.8],heelF:[-10.4,2.2,-3.6,1.6],toeF:[-7.4,1.7,-3.6,1.9],
+  thighN:[],kneeN:[],hockN:[],heelN:[],toeN:[-11.6,1.7,3.4,1.9],
+  thighF:[],kneeF:[],hockF:[],heelF:[],toeF:[-7.4,1.7,-3.2,1.9],
   shoulderN:[9.5,17,3,4.4],elbowN:[8.2,10.5,3.4,2.6],wristN:[9.6,4.4,3.4,1.8],pawN:[10.8,1.9,3.4,2.1],
   shoulderF:[11.5,17,-3,4],elbowF:[11.5,10.5,-3.2,2.5],wristF:[13,4.4,-3.2,1.8],pawF:[14.2,1.9,-3.2,2.1],
   head:[21,30.5,0,1],look:[28,0,0],
   tail0:[-17,21.5,0,2],tail1:[-22.5,22.5,0,1.9],tail2:[-27,27,0,1.9],tail3:[-28.5,33,0,1.9],tail4:[-26.5,38.5,0,1.8],tail5:[-22.5,41.5,0,1.4],
   eyes:[1,1,0,0],mouth:[0,0],ears:[0,0,0]}
+hindStep(stand,'N');hindStep(stand,'F')
 const sit={...stand,
   turn:[28],hip:[-8,8.8,0,8.5],mid:[-5,15.6,0,7.8],chest:[1.8,21.6,0,6.9],neck:[5.2,28,0,4.8],
   thighN:[-5,7.6,5,6.6],kneeN:[2,6.4,6.6,3.6],hockN:[-3,2.2,6.8,2],heelN:[-1,1.8,7,1.8],toeN:[6,1.7,7.2,2],
@@ -62,23 +64,32 @@ const marks=[[ginger,[[.295,0],[.33,58],[.42,84],[.52,73],[.6,88],[.7,66],[.745,
 export function drawCat(b,p,sun,look={}){
   const {paint}=b,view=facing(p.turn[0]),paintPart=painter(b,sun,.31,ink),part=(limbs,how)=>paintPart(limbs,{colour:fur,...how})
   const across=Math.cos(p.turn[0]*Math.PI/180),toUs=Math.sin(p.turn[0]*Math.PI/180),near=across>=0?'N':'F',far=near==='N'?'F':'N'
+  const back=ease((-toUs-.45)/.45)
   const n=view(...p.chest),coat=pelt(view,[p.hip,p.mid,p.chest,p.neck],fur,marks),dye=()=>coat(paint)
   const leg=(side,front)=>{
     const j=front?['shoulder','elbow','wrist','paw']:['thigh','knee','hock','heel','toe']
     return chain(view,...j.map(name=>p[name+side]))
   }
   const toes=(side,name)=>{
+    if(toUs<-.45)return
     const a=p[name+side],z=view(a[0],a[1],a[2]),r=a[3],dir=view(a[0]+1,a[1],a[2]),dx=dir[0]-z[0]
     for(const o of [-.32,.38])paint(stroke([z[0]+dx*r*.75+o*r,z[1]-r*.05,z[0]+dx*r*.95+o*r*1.05,z[1]+r*.35,z[0]+dx*r*.8+o*r,z[1]+r*.85],.24,.2,.3),ink,line)
   }
   const joint=(name,r)=>{const q=view(p[name][0],p[name][1],p[name][2]);return [q[0],q[1],r]}
   // Where the thigh flows into the back.
-  const behind=side=>{const a=view(...p['thigh'+side]),k=view(...p['knee'+side]),dx=a[0]-k[0],dy=a[1]-k[1],l=Math.hypot(dx,dy)||1,r=p.thighN[3];return [a[0]+dx/l*r,a[1]+dy/l*r,r*1.9]}
-  {const a=view(...p['paw'+near]),c=view(...p['toe'+near]),d=view(...p.hip),x=[a[0],c[0],d[0]-p.hip[3]*.8,d[0]+p.hip[3]*.8];under(b,Math.min(...x)-1.5,Math.max(...x)+1.5,2.6,p.tail3[1]<4?1.6:.4)}
+  const behind=side=>{const a=view(...p['thigh'+side]),k=view(...p['knee'+side]),dx=a[0]-k[0],dy=a[1]-k[1],l=Math.hypot(dx,dy)||1,r=p['thigh'+side][3];return [a[0]+dx/l*r,a[1]+dy/l*r,r*1.9]}
+  const shadow=view(...p.hip)[0],span=p.hip[3]*.8
+  const bounds=[shadow-span,shadow+span]
+  for(const key of ['pawN','pawF','toeN','toeF'])bounds.push(view(...p[key])[0])
+  if(!look.branch)under(b,Math.min(...bounds)-1.5,Math.max(...bounds)+1.5,2.6,p.tail3[1]<4?1.6:.4)
+  if(back>0)for(const toe of [p.toeN,p.toeF,p.pawN,p.pawF]){
+    const [x,y]=view(toe[0],0,toe[2]),weight=back*(1-ease((toe[1]-toe[3])/2))
+    if(weight>0)paint(oval(x,y,2.4,.85),`rgba(26,20,44,${.32*weight})`,`rgba(0,0,0,${.32*weight})`)
+  }
   // Far legs in the shade of the body.
   const dim=ease((.62-Math.abs(across))/.34)
   // Seen from the front all four legs stand before the body, else the far ones behind it. A lifted paw comes before the face.
-  const front=toUs>0&&Math.abs(across)<.32,up=side=>p['paw'+side][1]>6,arm=side=>{
+  const front=toUs>0&&Math.abs(across)<.32,up=side=>!look.branch&&p['paw'+side][1]>6,arm=side=>{
     if(up(side)){
       // Raised: only the upper arm here, the forearm comes later before the face.
       const [f,u,v,r]=p['shoulder'+side],s=[f,u,front&&side===far?v*.35:v,r],e=p['elbow'+side],a=view(...s)
@@ -98,9 +109,12 @@ export function drawCat(b,p,sun,look={}){
       paint(stroke([...spot(middle-.55),...spot(middle),...spot(middle+.5)],.26,.3,.2),ink,line)
     }
   }
-  if(!front){part(leg(far,false),{share:dim,seed:1,rim:false});if(!up(far)||toUs<=0)part(leg(far,true),{share:dim,seed:2,rim:false,fade:joint('shoulder'+far,7)})}
-  // Seen from behind both forelegs are hidden by the body.
-  if(toUs<-.8&&!up(near))arm(near)
+  const rear=toUs<-.8
+  if(!front&&!rear)part(leg(far,false),{share:dim,seed:1,rim:false})
+  // Both forelegs are in the body's shade when the cat walks away.
+  if(rear){
+    for(const side of [far,near])part(leg(side,true),{share:.25,blend:1,seed:2,rim:false,fade:joint('shoulder'+side,7)})
+  }else if(!front&&(!up(far)||toUs<=0))part(leg(far,true),{share:dim,seed:2,rim:false,fade:joint('shoulder'+far,7)})
   const way=[],tail=[];for(const k of ['tail0','tail1','tail2','tail3','tail4','tail5'])way.push(...view(p[k][0],p[k][1],p[k][2]).slice(0,2))
   const c=curve(way,false,4),count=c.length/2-1
   // From where on the tail lies before the body: what comes earlier is hidden behind it.
@@ -126,10 +140,17 @@ export function drawCat(b,p,sun,look={}){
   const [cf,cu,cs,cr]=p.chest,hair=(f,u,a,c)=>chain(view,[cf+f*.6,cu+u*.6,cs,2],[cf+a,cu+c,cs,.15])
   part([...chain(view,p.hip,p.mid,p.chest,p.neck,...(headFirst?[]:[[p.head[0],p.head[1],p.head[2],4]])),...hair(cr*.7,0,cr*.96,-cr*.72),...hair(cr*.8,2,cr*1.14,-cr*.2)],{blend:3.4,dye})
   // Hind leg: only its front line shows, the thigh flows into the body.
-  const sits=p.hip[1]<12&&toUs>.55
-  for(const side of front?[far,near]:[near]){part(leg(side,false),{blend:2.4,dye:sits?undefined:dye,seed:4,rim:false,fade:behind(side)});toes(side,'toe')}
+  const sits=p.hip[1]<12&&toUs>.55,blend=mix(2.4,1.65,back)
+  // Looking straight away, the two thighs share an outline. When the feet
+  // overlap in projection keep the nearer leg's edge in front of the other.
+  if(rear&&Math.abs(across)<.24&&view(...p.toeF)[0]-view(...p.toeN)[0]>4.5){
+    part([...leg('N',false),...leg('F',false)],{blend,dye,seed:4,rim:false,fade:joint('hip',10.5)})
+  }else for(const side of front||rear?[far,near]:[near]){
+    part(leg(side,false),{blend,dye:sits?undefined:dye,seed:4,rim:false,fade:behind(side)})
+    toes(side,'toe')
+  }
   if(front||toUs>0&&up(far))arm(far)
-  if(toUs>=-.8)arm(near)
+  if(!rear)arm(near)
   if(first<count)drawTail(first)
   if(!headFirst)drawHead(b,p,view,part,look)
   for(const side of [far,near])if(up(side)&&(side===near||toUs>0))raise(side)
@@ -216,7 +237,35 @@ function drawHead(b,p,view,part,{wide=.62,shine=0}){
 // the shelter and sleeps there in the ivy.
 const late={head:0,look:0,ears:0,eyes:0,mouth:0,tail0:.1,tail1:.14,tail2:.18,tail3:.22,tail4:.26,tail5:.3,hip:.12,turn:.05}
 const feet=['pawN','pawF','wristN','wristF','toeN','toeF','heelN','heelF','hockN','hockF']
-const size=1.3,rest=poses.stand.turn[0],stroll={speed:42,wide:23,lift:3.4},climb={speed:27,wide:19,lift:3.2}
+// Change the stagger of each leg with its own footprint, never under a planted foot.
+const fore=['shoulder','elbow','wrist','paw'],hind=['toe']
+function stance(p,side,front,heading){
+  const share=mirrorShare(heading),other=side==='N'?'F':'N'
+  for(const name of front?fore:hind){
+    const j=p[name+side],twin=stand[name+other]
+    for(let i=0;i<4;i++)j[i]=mix(j[i],i===2?-twin[i]:twin[i],share)
+  }
+}
+// Roll the heel off the ground as the hip passes the footprint. The knee bends
+// forward at the intersection of two spheres around the hip socket and hock.
+function hindStep(p,side,crouch=0){
+  const toe=p['toe'+side],heel=p['heel'+side],hock=p['hock'+side],knee=p['knee'+side],thigh=p['thigh'+side]
+  const [x,y,centre]=p.hip,z=centre+(side==='N'?2.6:-2.6)
+  // Fold a lifted foot under the belly, but stand on tiptoe when the
+  // front paws have reached the fork and the hind paw is still on the roof.
+  const stretch=crouch*ease((-toe[1]-1)/5)
+  const roll=.17+.78*ease((x-toe[0]+1)/8)-crouch*(.28+.5*ease((toe[1]-2)/4))+stretch
+  heel[0]=toe[0]-3*Math.cos(roll);heel[1]=toe[1]+3*Math.sin(roll);heel[2]=toe[2]
+  const lean=clamp((x-heel[0])*.33-1.5+crouch*.85+stretch,-3.6,3.6)
+  hock[0]=heel[0]+lean;hock[1]=heel[1]+Math.sqrt(4.4**2-lean**2);hock[2]=heel[2]
+  const dx=hock[0]-x,dy=hock[1]-y,dz=hock[2]-z,d2=dx*dx+dy*dy+dz*dz
+  const femur=9.6,shin=7.8,along=(d2+femur**2-shin**2)/(2*d2)
+  const bend=Math.sqrt(Math.max(0,femur**2-d2*along**2)/(dx*dx+dy*dy))
+  knee[0]=x+dx*along-dy*bend;knee[1]=y+dy*along+dx*bend;knee[2]=z+dz*along
+  thigh[0]=mix(x,knee[0],.35)-1.4;thigh[1]=mix(y,knee[1],.45);thigh[2]=mix(z,knee[2],.4)
+  thigh[3]=5.15;knee[3]=3.05;hock[3]=1.85;heel[3]=1.65
+}
+const size=1.3,rest=poses.stand.turn[0],stroll={speed:42,wide:17,lift:3},climb={speed:27,wide:13.75,lift:2.6,gait:{duty:.625,bounce:.35}}
 // The stones before us, the middle of the platform, before the shelter, its edge, beside the front post, the far end.
 const low=[[1068,637],[894,528],[792,527],[978,598],[648,467],[562,441]].map(([x,y])=>place(x,y,platform.top,size))
 const grass={...place(1224,546,platform.top,size),hides:true}
@@ -229,7 +278,10 @@ const trunk={...upon(0,0),hides:true},roof=[upon(10,-4),upon(12,-3),upon(24,10)]
 const roads=new Map()
 function road(a,b){
   const key=[a.x,a.y,b.x].join()
-  if(!roads.has(key))roads.set(key,a.high?ledge(a.i<b.i?ridge.slice(a.i,b.i+1):ridge.slice(b.i,a.i+1).reverse(),tall):way([[a.x,a.y],[b.x,b.y]],platform.top,size))
+  if(!roads.has(key)){
+    const path=a.high?ledge(a.i<b.i?ridge.slice(a.i,b.i+1):ridge.slice(b.i,a.i+1).reverse(),tall):way([[a.x,a.y],[b.x,b.y]],platform.top,size)
+    roads.set(key,a===trunk||b===trunk?limbRoad(path):path)
+  }
   return roads.get(key)
 }
 const part=hour=>hour>18.9||hour<5?'night':hour>16.5?'dusk':'day'
@@ -368,7 +420,10 @@ export function cat(){
         p.eyes[2]=glance(time+.15,5.3,51,0,.2)*.5*on
         add('ears',0,.3*on);add('ears',1,.3*on)
       }
-      if(act==='walk'){add('look',1,glance(time,2.7,54,1)*6-3);add('look',0,glance(time,2.7,54,0)*12)}
+      if(act==='walk'){
+        const weight=ease(Math.min(t,length-t)/.3)
+        add('look',1,(glance(time,2.7,54,1)*6-3)*weight);add('look',0,glance(time,2.7,54,0)*12*weight)
+      }
       if(act==='sun'){
         // The warm light on the face: eyes half closed, a slow breath, sometimes a look at us.
         p.eyes[0]*=.62;p.eyes[1]*=.62
@@ -411,7 +466,17 @@ export function cat(){
         p.mouth[0]=y;add('look',1,y*17);add('ears',2,y*.6);add('head',1,y*1.2);p.eyes[0]*=1-hold(u,.2,.8,2.3,3.1);p.eyes[1]=p.eyes[0]
       }
       if(act==='stretch'){add('pawN',0,1.6*on);add('pawF',0,1.2*on);add('chest',1,-.8*on);add('look',1,6*on);add('hip',1,.6*on);const y=hold(u,.6,1.1,1.6,2.1);p.mouth[0]=.55*y}
-      const steps=carry(p,out,step,t,rest,2.4),high=!!data.at.high,goes=act==='walk'||act==='turn'
+      const steps=carry(p,out,step,t,rest,2.4,stance),high=!!data.at.high,goes=act==='walk'||act==='turn'
+      out.branch=steps&&data.road.grip?data.road.on:null
+      const crouch=out.branch?balance(p,steps,out.branch):0
+      if(out.branch)out.done=steps.distance
+      if(goes){
+        const sway=(p.toeF[1]-p.toeN[1])*.21
+        p.hip[2]+=sway;p.mid[2]+=sway*.45;p.tail0[2]+=sway;p.tail1[2]+=sway
+        hindStep(p,'N',crouch);hindStep(p,'F',crouch)
+        const side=1-2*mirrorShare(p.turn[0])
+        for(let i=2;i<6;i++)p['tail'+i][2]*=side
+      }
       // The tail is carried high and swings with the steps.
       if(steps)for(let i=2;i<6;i++){const w=Math.sin(steps.phase*Math.PI*2-i*.6)*(i-1)*.55*steps.going;add('tail'+i,2,w*1.2);add('tail'+i,1,steps.going*(i-1)*.5)}
       out.lean=mix(before.act==='away'?out.lean:where(before,before.length).lean||0,out.lean,ease(t/.5))
@@ -423,8 +488,10 @@ export function cat(){
       out.now=high?mix(.55,1,ease((1100-out.x)/50)):shade(out,values)
       return out
     },
-    draw(b,{pose,wide,shine,lean,high,x,y,scale},sun){
-      leaning(b,sun,lean,sun=>drawCat(b,pose,sun,{wide,shine}))
+    draw(b,state,sun){
+      const {pose,wide,shine,lean,high,x,y,scale,branch}=state
+      if(branch)branchShadow(b,state)
+      leaning(b,sun,lean,sun=>drawCat(b,pose,sun,{wide,shine,branch}))
       if(high&&x>1090)behind(b,x,y,scale,-1)
     }}
 }
