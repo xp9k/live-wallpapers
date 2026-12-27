@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {random,mix,smooth} from './noise.js'
 import screen from '../shaders/screen.vert'
 import fragment from '../shaders/sea.waves.frag'

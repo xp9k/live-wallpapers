@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {surface} from './surface.js'
 import {drapes,layer,hem,tube,join} from '../assets/models/cloth.js'
 import cloth from '../assets/models/cloth-bed.bin'

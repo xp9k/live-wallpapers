@@ -1,5 +1,5 @@
 // The draught of the cave, shared by everything that moves: x along the world x axis, y along z.
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 export const period=600
 export const breeze={value:new T.Vector4()}   // strength, time within the period, 0, 0
 

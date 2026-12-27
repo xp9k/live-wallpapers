@@ -44,7 +44,7 @@
 
 ## Готовые файлы
 
-Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Последний выпуск всегда открывается по ссылке [releases/latest](https://github.com/xp9k/live-wallpapers/releases/latest). Тег [latest](https://github.com/xp9k/live-wallpapers/releases/tag/latest) открывает его копию с тем же описанием и файлами, после публикации её обновляет `.github/workflows/latest.yml`.
+Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Последний выпуск всегда открывается по ссылке [releases/latest](https://github.com/xp9k/live-wallpapers/releases/latest). Тег [latest](https://github.com/xp9k/live-wallpapers/releases/tag/latest) открывает его копию с тем же описанием и файлами.
 
 | Система | Файл | Инструкция |
 |---|---|---|
@@ -91,10 +91,9 @@ sh build/desktop.sh mos12 live-wallpapers beach cave ny ocean station tlou  # с
 ## Устройство
 
 ```text
-build/            общая сборка и проверка
+build/            общая сборка и проверка, в libs лежит three.js r180
 packaging/        общий шаблон spec для RPM
 plasma/           общая оболочка для Plasma: показ страницы, автопауза, окно настроек
-libs/three/       three.js r180 со своей лицензией MIT
 docs/mos.md       установка в MOS
 scenes/<сцена>/
   scene.cjs       описание сцены для сборки: имя пакета, файлы, меню, тексты
@@ -110,7 +109,7 @@ scenes/<сцена>/
 
 ## Лицензии
 
-New Year и Ocean Paradise: MIT, [scenes/ny/LICENSE](scenes/ny/LICENSE), [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave, Station и TLOU своей лицензии нет. Three.js: MIT, [libs/three/LICENSE](libs/three/LICENSE).
+New Year и Ocean Paradise: MIT, [scenes/ny/LICENSE](scenes/ny/LICENSE), [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave, Station и TLOU своей лицензии нет. Three.js: MIT, [build/libs/three/LICENSE](build/libs/three/LICENSE).
 
 TLOU - Live Wallpaper: фанатская работа по мотивам The Last of Us, не связана с Naughty Dog и Sony Interactive Entertainment.
 

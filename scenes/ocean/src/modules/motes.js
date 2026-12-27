@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {material} from './shared.js'
 import {random} from './noise.js'
 import vertex from '../shaders/motes.vert'

@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 import current from '../../../src/shaders/picture.current.glsl'
 import coral from './shaders/coral.vert'
 export function colonies(scene,uniforms,rand,obstacles){

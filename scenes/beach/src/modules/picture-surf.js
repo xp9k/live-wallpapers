@@ -1,4 +1,4 @@
-import {WebGLRenderTarget,Scene,Mesh,Camera,PlaneGeometry,RawShaderMaterial,GLSL3,FloatType,HalfFloatType,NearestFilter,LinearFilter,Vector2,Vector4} from '../../../../libs/three/three.module.min.js'
+import {WebGLRenderTarget,Scene,Mesh,Camera,PlaneGeometry,RawShaderMaterial,GLSL3,FloatType,HalfFloatType,NearestFilter,LinearFilter,Vector2,Vector4} from '../../../../build/libs/three/three.module.min.js'
 import {shore} from './layout.js'
 import {airflow,period} from './wind.js'
 import {swellGLSL} from './waves.js'

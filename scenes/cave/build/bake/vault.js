@@ -1,5 +1,5 @@
 // A plain hollow with a hole, to look at the light without the real rock: --parts=vault,...
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {skylight} from '../../src/modules/layout.js'
 import {surface} from '../../src/modules/surface.js'
 export async function vault(){

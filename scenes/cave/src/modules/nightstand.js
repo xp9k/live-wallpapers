@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {timber,workshop,furniture,touched} from '../assets/models/joinery.js'
 
 // Frame: x along the front to the bed, y up, z out of the front; origin at the near front foot.

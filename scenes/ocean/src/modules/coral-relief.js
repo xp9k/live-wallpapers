@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {pass} from './shared.js'
 import skinPicture from '../assets/textures/coral-skin.webp'
 import widePicture from '../assets/textures/coral-wide.webp'

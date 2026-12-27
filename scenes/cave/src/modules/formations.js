@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {body,rock,solid} from '../assets/models/cave-rock.js'
 import {bed,bookcase,chairs,nightstand,rug,table} from './layout.js'
 

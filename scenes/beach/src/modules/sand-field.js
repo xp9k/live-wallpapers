@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import glsl from '../shaders/sand.field.glsl'
 
 // The sand as a material, for the beach itself and for the floor under clear water. sand.js makes

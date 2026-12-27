@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {material,pass} from './shared.js'
 import {sandField} from './sand-field.js'
 import {lamp} from './light.js'

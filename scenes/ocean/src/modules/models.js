@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 // Meshes that build/models made: see pack() in build/models/pack.cjs. Gives {name: geometry}. Positions are in
 // metres, normals are unit vectors, everything else is 0..1 in the attribute of its own name.

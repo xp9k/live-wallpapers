@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import baked from '../assets/light/transfer.bin'
 
 const half=T.DataUtils.toHalfFloat

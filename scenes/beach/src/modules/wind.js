@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 // A sea breeze: it comes from the water, a little from the left, and strengthens in gusts that
 // travel over the beach. One field in JavaScript and GLSL for everything that the air moves.

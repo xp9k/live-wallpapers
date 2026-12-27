@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 // How the waves focus the light of the lamp. caustic(p): brightness of the beam at a point, mean 1,
 // a little different for the three colours. causticSoft(p): the same without fine lines, for the shafts.

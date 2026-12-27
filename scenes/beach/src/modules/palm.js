@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {material} from './shared.js'
 import {palm as place,bed} from './layout.js'
 import {palmShadow,within,casting} from './palm-shadow.js'

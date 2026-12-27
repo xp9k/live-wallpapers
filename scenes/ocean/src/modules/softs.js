@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {material,castMaterial} from './shared.js'
 import {simple} from './detail.js'
 import {heading} from './current.js'

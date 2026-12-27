@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {lamp} from './light.js'
 
 // Shadows of the reef in the beam of the lamp: one map over everything near.

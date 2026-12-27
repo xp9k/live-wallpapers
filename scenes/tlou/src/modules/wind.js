@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 // Air moves in from the open casement: calm spells, then soft gusts that travel through
 // the room. The same field exists here and in GLSL, so that everything answers one wind.

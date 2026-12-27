@@ -1,5 +1,5 @@
 // Entry for screenshots and measurements only: the reef with a free camera. shot.cjs hands over the parts.
-import * as T from '../../../libs/three/three.module.min.js'
+import * as T from '../../../build/libs/three/three.module.min.js'
 import {createScene} from '../src/modules/scene.js'
 import {settings,assign} from '../src/modules/settings.js'
 import {heavens} from '../src/modules/heavens.js'

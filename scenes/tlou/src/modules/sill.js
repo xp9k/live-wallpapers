@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {sill as board,apron as skirt,opening} from './layout.js'
 import {assembly,film,paintwork} from '../assets/models/joinery.js'
 

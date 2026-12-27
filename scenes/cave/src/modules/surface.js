@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {hole} from './heavens.js'
 import beam from '../shaders/beam.glsl'
 import pars from '../shaders/light.glsl'

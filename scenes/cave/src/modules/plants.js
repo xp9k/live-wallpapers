@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {view} from './layout.js'
 import {breeze,draught} from './wind.js'
 import {surface,caster} from './surface.js'

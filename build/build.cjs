@@ -34,7 +34,7 @@ function buildZip(one) {
     ...one.menus.engine && {'project.json': json({title: one.title, type: 'web', file: 'index.html', preview: info.Thumbnail, general: {properties: one.menus.engine}})},
     'README.txt': own('docs/windows.md'),
     ...one.license && {'LICENSE.txt': own(one.license)},
-    'LICENSE.three.txt': read('libs/three/LICENSE')
+    'LICENSE.three.txt': read('build/libs/three/LICENSE')
   };
   const out = path.join(root, 'dist', `${one.name}-win-${version}.zip`);
   write(out, zipSync(archive, {level: 6}));
@@ -118,7 +118,7 @@ function buildPackage(pack) {
       if (one.license) write(path.join(source, 'licenses/LICENSE.' + one.key), read(path.join(one.home, one.license)));
     }
     write(path.join(source, 'doc/README.md'), readme(pack));
-    write(path.join(source, 'licenses/LICENSE.three'), read('libs/three/LICENSE'));
+    write(path.join(source, 'licenses/LICENSE.three'), read('build/libs/three/LICENSE'));
     // Relative paths: GNU tar would read "D:" in a Windows path as a remote host.
     const archive = path.join(rpm, target + '.tar.gz');
     const tar = spawnSync('tar', ['-czf', path.relative(parent, archive).split(path.sep).join('/'), path.basename(source)],

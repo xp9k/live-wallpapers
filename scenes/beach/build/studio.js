@@ -1,5 +1,5 @@
 // Entry for screenshots and measurements only: either version of the scene, with a free camera in 3D.
-import * as T from '../../../libs/three/three.module.min.js'
+import * as T from '../../../build/libs/three/three.module.min.js'
 import {createScene} from '../src/modules/scene.js'
 import '../src/modules/picture.js'
 import {defaults,assign} from '../src/modules/settings.js'

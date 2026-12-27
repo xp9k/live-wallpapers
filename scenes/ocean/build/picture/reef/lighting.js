@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 import {daylight} from '../../../src/modules/picture-daylight.js'
 import {sharpness} from '../../../src/modules/settings.js'
 import waves from '../../../src/shaders/picture.waves.glsl'

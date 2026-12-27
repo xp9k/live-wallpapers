@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {opening,sash,casing} from './layout.js'
 import {solid,surface} from './surface.js'
 import {glazing,thickness} from './glass.js'

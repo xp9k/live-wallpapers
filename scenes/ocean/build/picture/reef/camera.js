@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 import {lens,drift,turn} from '../../../src/modules/picture-lens.js'
 export function observer(settings){
   const camera=new T.PerspectiveCamera(52,1,.1,40),{eye,update,dispose}=drift(settings)

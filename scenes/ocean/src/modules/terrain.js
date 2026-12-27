@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import packed from '../assets/models/ground.bin'
 import {area} from './layout.js'
 import {mix} from './noise.js'

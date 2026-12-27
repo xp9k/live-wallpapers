@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 
 // Blades of a pothos, both halves from the joint with the petiole (0,0) around the lobe
 // to the tip (0,1): as broad as eight tenths of their length, no blade symmetrical.

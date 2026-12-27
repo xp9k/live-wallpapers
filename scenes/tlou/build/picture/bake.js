@@ -1,7 +1,7 @@
 // Runs in a page of bake.cjs: what the 2.5D picture takes from the three-dimensional room.
 import {createScene,parts} from '../../src/modules/scene.js'
 import {settings} from '../../src/modules/settings.js'
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 const width=3840,height=2160,hour=13
 const still={...settings,timeMode:'manual',hour,quality:'ultra',wind:0,dust:0,fireflies:0}

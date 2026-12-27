@@ -7,7 +7,7 @@ import {lit} from '../../src/modules/surface.js'
 import {transfer} from '../../src/modules/transfer.js'
 import {sunAt} from '../../src/modules/heavens.js'
 import {breeze} from '../../src/modules/wind.js'
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 const width=2560,height=1440
 const own={...settings,timeMode:'manual',hour:12,quality:'ultra',dust:1,fireflies:0}

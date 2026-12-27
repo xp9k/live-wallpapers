@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {material,castMaterial} from './shared.js'
 import {unpack} from './models.js'
 import {height,rock,normal} from './terrain.js'

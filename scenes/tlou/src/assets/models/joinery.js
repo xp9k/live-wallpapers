@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 import {pixels} from '../../modules/pixels.js'
 import {surface,solid} from '../../modules/surface.js'
 import flakes from '../textures/paint-flakes.webp'

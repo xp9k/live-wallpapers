@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 // The water moves everything that is soft: the swell above pushes it to and fro, a slow current
 // carries it on, eddies differ from place to place. One field in JavaScript and GLSL.

@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {view,crop} from './layout.js'
 
 const moods={none:0,slight:1,strong:3.2}

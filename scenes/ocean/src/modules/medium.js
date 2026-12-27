@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {view} from './layout.js'
 
 // Sea water. Per metre, for red, green and blue: what it swallows and what it scatters. A camera sees wide

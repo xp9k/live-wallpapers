@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {heavens} from './heavens.js'
 import {balance,glow} from './medium.js'
 import {noise,smooth,mix} from './noise.js'

@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {timber,workshop,ease,lerp} from '../assets/models/joinery.js'
 
 // Every chair from its marks in the reference picture. Frame: origin on the floor below the back

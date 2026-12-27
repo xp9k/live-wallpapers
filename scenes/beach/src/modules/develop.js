@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {pass} from './shared.js'
 import vertex from '../shaders/screen.vert'
 import shrink from '../shaders/shrink.frag'

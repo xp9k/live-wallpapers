@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {lamp} from './light.js'
 import {tall,stem} from './palm-shape.js'
 

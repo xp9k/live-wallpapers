@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 import atlas from './colonies.png'
 import noise from '../../../src/shaders/picture.current.glsl'
 import vert from './shaders/colony.vert'

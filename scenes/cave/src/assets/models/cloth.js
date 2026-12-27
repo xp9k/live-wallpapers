@@ -1,4 +1,4 @@
-import * as T from '../../../../../libs/three/three.module.min.js'
+import * as T from '../../../../../build/libs/three/three.module.min.js'
 
 // Grids of cloth from build/cloth: a table of (columns, rows, layers), then the points in 1/12000 m.
 export function drapes(bytes,count=5){

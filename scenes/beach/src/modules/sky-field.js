@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 
 // What the sky gives to everything else. skyMap is a panorama of the whole sky with its clouds,
 // without the discs of sun and moon: across all azimuths, finest in the middle that looks out to

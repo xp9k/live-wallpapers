@@ -3,7 +3,7 @@ import {
   FloatType,HalfFloatType,UnsignedByteType,RedFormat,RGBAFormat,NearestFilter,LinearFilter,LinearMipmapLinearFilter,
   RepeatWrapping,ClampToEdgeWrapping,DataTexture,DataUtils,TextureLoader,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,
   SrcAlphaFactor,DoubleSide,Vector2,Vector3,Vector4
-} from '../../../../libs/three/three.module.min.js'
+} from '../../../../build/libs/three/three.module.min.js'
 import {view,crop,palm,palmX,shore} from './layout.js'
 import {airflow,breeze,period,heading} from './wind.js'
 import {swellGLSL} from './waves.js'

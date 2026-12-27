@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import packed from '../assets/models/coral.bin'
 import {unpack} from './models.js'
 import {sink,tubes,lawn,weigh,weighLawn} from './coral-build.js'

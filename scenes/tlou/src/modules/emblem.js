@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {surface,solid} from './surface.js'
 import {pixels} from './pixels.js'
 import skin from '../shaders/wall.glsl'

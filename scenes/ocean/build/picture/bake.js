@@ -1,7 +1,7 @@
 // Runs in a page of bake.cjs: what the 2.5D picture takes from the three-dimensional reef.
 // Every coral becomes a card: its colour in full sun, the share of the sun in it, and how
 // strongly it answers to the caustics. The light of an hour is put together at run time.
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {observer} from './reef/camera.js'
 import {lighting} from './reef/lighting.js'
 import {ocean} from './reef/ocean.js'

@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {view,crop,shore,palmX} from './layout.js'
 
 // The lens of the reference photo. Other screen shapes show a part of it, like "cover".

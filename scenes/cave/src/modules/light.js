@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {skylight} from './layout.js'
 import {sunAt,moonAt,sunlight,moonlight,skylightAt,hole} from './heavens.js'
 import {lit} from './surface.js'

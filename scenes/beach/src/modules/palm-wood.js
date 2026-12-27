@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {stem,girth,tall,dice,smooth,cross} from './palm-shape.js'
 
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)}

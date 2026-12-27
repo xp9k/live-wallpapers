@@ -1,4 +1,4 @@
-import * as T from '../../../../libs/three/three.module.min.js'
+import * as T from '../../../../build/libs/three/three.module.min.js'
 import {view} from './layout.js'
 import {ranges} from './settings.js'
 import lens from '../shaders/garden.lens.glsl'
