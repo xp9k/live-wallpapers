@@ -1,10 +1,11 @@
-"""How the plates give way to the wind: src/assets/picture/sway.webp, 960 x 540.
+"""How the plates give way to the wind: sway.webp and the separate treeline in conifers.webp.
 
     python build/picture/sway.py
 
 red: softness of the back plate, green: of the front plate (0 stands still, 255 moves freely),
 blue: the moment of its rhythm, which changes slowly from clump to clump.
-Reads the covers of cut.py and, when it is there, ruins-cover.png. Places are pixels of the painting.
+Reads back.webp and cover.webp from cut.py and, when it is there, ruins-cover.png.
+Places are pixels of the painting.
 """
 import sys
 from pathlib import Path
@@ -23,7 +24,6 @@ CROWNS = [
     ([(1192, 235), (1098, 152), (1030, 118)], 250, .95),
     ([(52, 392), (62, 250), (74, 190)], 150, 1),
     ([(0, 540), (110, 505)], 150, .55),         # bushes at the left
-    ([(232, 402), (285, 402)], 150, .5),        # conifers
     ([(465, 424), (650, 424)], 170, .55),       # trees and bushes behind the platform
     ([(760, 440), (980, 480), (1280, 420)], 300, .5),
 ]
@@ -66,6 +66,54 @@ def spread(value, mask):
     return table[labels]
 
 
+# The left tree overlaps the distant wood above the railcar. Same box as in plates.js.
+WOOD = (144, 232, 128, 128)
+
+
+def conifers(cover):
+    """Top half: the wood behind the branch. Bottom: red keeps the branch on the back
+    plate, green covers the wood, blue gives the wood its own rim against the sky."""
+    left, top, w, h = WOOD
+    box = np.s_[top*3:(top+h)*3, left*3:(left+w)*3]
+    paint = cv2.imread(str(ASSETS / 'back.webp'))[box]
+    opacity = cover[box][..., 2].astype(np.float32) / 255
+    y, x = np.mgrid[:h*3, :w*3].astype(np.float32) / 3
+    x += left
+    y += top
+
+    # Follow the dark leaves of the overhanging branch down to the bushes.
+    # The upper branch is separated from the treetops by a narrow strip of sky.
+    edge = np.interp(y, [260, 268, 278, 286, 290, 300, 306, 316, 328],
+                     [184, 187, 190, 196, 212, 211, 199, 210, 210])
+    branch = (x < edge) & (paint[..., 1] < 119)
+    upper = ((x < 211) & (y < 264)) | (y < 244)
+    branch |= upper
+    branch |= (x < 187) & (y < 277)
+    branch |= (x < 175) & (y < 282)
+    branch |= x < 168
+    near = cv2.GaussianBlur(branch.astype(np.float32), (0, 0), .85)
+    # The two plates meet again below the tips and in the still city.
+    near = np.maximum(near, np.clip((y - 329) / 15, 0, 1))
+    near[x >= 261] = 1
+
+    # Continue the wood behind the branch so a gust reveals foliage or sky.
+    # Use only colours of the wood, including right up to the moving edge.
+    known = (near < .01) & (opacity > .85) & (paint[..., 1] > 137)
+    filled = np.dstack([spread(channel, known) for channel in cv2.split(paint)])
+    under = (near > 0) & (x < 211) & (y >= 264) & (y < 330)
+    horizon = np.interp(x, [160, 179, 185, 187], [273, 272, 276, 277])
+    behind = np.where(under, np.clip(y - horizon + .5, 0, 1), opacity)
+    behind[upper] = 0
+    rim = cv2.distanceTransform((behind > .5).astype(np.uint8), cv2.DIST_L2, 5)
+    # Leave an overlap at the opaque joins, also at lower mip levels.
+    behind[(x >= 262) | (y >= 349) | (x < 154)] = 0
+    colour = np.where(under[..., None], filled, paint)
+    colour[cv2.dilate(behind, np.ones((21, 21))) == 0] = 0
+    masks = np.dstack([np.exp(-np.maximum(rim - 3, 0) / 27), behind, near])
+    atlas = np.vstack([colour, masks * 255])
+    cv2.imwrite(str(ASSETS / 'conifers.webp'), np.uint8(atlas + .5), [cv2.IMWRITE_WEBP_QUALITY, 101])
+
+
 def runs(mask):
     """For every pixel of the mask: how far below the top of its column piece it is, and how long that piece is."""
     top, length = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
@@ -82,6 +130,7 @@ def runs(mask):
 
 def main():
     cover = cv2.imread(str(ASSETS / 'cover.webp'))
+    conifers(cover)
     cover = cv2.resize(cover, (W, H), interpolation=cv2.INTER_AREA)
     front = cover[..., 0] > 110
 
@@ -97,6 +146,8 @@ def main():
     back = np.minimum(back, 1 - .86 * polygon(HILLS, 9))
     for points in BUILT:
         back *= 1 - np.clip(1.15 * polygon(points, 5), 0, 1)
+    # Hold the bushes where the two layers rejoin below the overhanging branch.
+    back *= 1 - np.clip(1.2 * polygon([(153, 318), (266, 318), (266, 350), (153, 350)], 9), 0, 1)
     # The trunk of the right tree and the city stand still.
     ruins = cv2.imread(str(HERE / 'ruins-cover.png'))
     if ruins is not None:

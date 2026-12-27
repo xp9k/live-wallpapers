@@ -2,7 +2,7 @@
 
     python build/picture/leaves.py
 
-Reads the plates of cut.py (back.webp, front.webp, cover.webp in src/assets/picture). A leaf is a
+Reads the plates of cut.py and the masks of sway.py in src/assets/picture. A leaf is a
 flat dab with a clear edge: the picture is cut at many levels of light, and of all pieces the ones
 that look most like a leaf stay. Nothing is redrawn: every leaf is its own piece of the painting, cut
 out along its painted edge, so at rest it cannot be told from the plate.
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from sway import WOOD
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS, CACHE = ROOT / 'src/assets/picture', ROOT / '.cache/picture'
@@ -140,6 +141,9 @@ def rims(kept, taken, region):
 def main():
     front, back, cover = (read(ASSETS / f'{name}.webp') for name in ('front', 'back', 'cover'))
     over, behind = cover[..., 0] > 200, (cover[..., 2] > 200) & (cover[..., 1] < 60) & (cover[..., 0] < 60)
+    # Only the branch in front of the conifers carries individual leaves.
+    x, y, w, h = WOOD
+    behind[y*K:(y+h)*K, x*K:(x+w)*K] &= read(ASSETS / 'conifers.webp')[h*K:, :, 2] > 200
     # What is seen of the two moving plates. Rigid places have no softness: nothing moves there.
     soft = cv2.resize(read(ASSETS / 'sway.webp'), (W, H), interpolation=cv2.INTER_LINEAR)
     seen = np.where(over[..., None], front, back)

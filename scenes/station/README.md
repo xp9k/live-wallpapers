@@ -25,7 +25,7 @@ node build/picture/ruins.cjs          # руины поверх исходной
 python build/picture/restore.py build/picture/painting.png .cache/picture/restored.png
 python build/picture/cut.py           # слои и их края
 python build/picture/light.py         # плоскости и глубина для света
-python build/picture/sway.py          # что и как гнётся на ветру
+python build/picture/sway.py          # отдельный слой дальних елей и карта движения на ветру
 python build/picture/leaves.py        # отдельные листья и травинки
 python build/picture/thicket.py       # какие листья закрывают уходящего в траву зверя
 python build/picture/sky.py           # облака

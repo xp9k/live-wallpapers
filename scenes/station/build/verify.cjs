@@ -117,6 +117,12 @@ async function check({browser, url, out, json}) {
     const [windy, calm] = [await look([{...quiet, wind: 1}, {time: 8.7}], part), await look([{...quiet, wind: 0}, {time: 8.7}], part)];
     expect(windy.change > 1 && calm.change < windy.change / 4, `Wind, ${name}: ${[windy.change, calm.change]}`);
   }
+  // Compare the same gust with still air. The conifers behind the left branch
+  // bend at the tips, with much less motion where they meet the lower wood.
+  const gust = [{...quiet, hour: 14, time: .45, wind: 0}, {time: .45, wind: 2}];
+  const motion = async (x, y, w, h) => (await look(gust, [x/1280, y/720, (x+w)/1280, (y+h)/720])).change;
+  const branch = await motion(183, 225, 28, 30), tip = await motion(209, 248, 17, 20), base = await motion(211, 287, 26, 10);
+  expect(tip > 1 && tip < branch * .45 && base < tip * .35, `Conifers in a gust: ${[branch, tip, base]}`);
   // Another moment in between leaves nothing behind.
   for (const still of [{...at, hour: 12, wind: 0}, {...at, hour: 22, wind: 0}, {...at, hour: 15, wind: 1.3}]) {
     const {change} = await look([still, {time: 71}, still]);

@@ -2,6 +2,7 @@ import vertex from '../shaders/plates.vert'
 import fragment from '../shaders/plates.frag'
 import halo from '../shaders/plates.lamp.frag'
 import back from '../assets/picture/back.webp'
+import conifers from '../assets/picture/conifers.webp'
 import middle from '../assets/picture/middle.webp'
 import front from '../assets/picture/front.webp'
 import cover from '../assets/picture/cover.webp'
@@ -12,9 +13,9 @@ import heads from '../assets/picture/heads.webp'
 import cells from '../assets/picture/cells.json'
 import {picture,dice} from './stage.js'
 
-// The three painted plates in the light of the hour: the land and the trees, what people have built,
-// and the plants in front of it. The hanging lamp of the shelter belongs to them.
-const sheets=[['back',20,back],['middle',30,middle],['front',50,front]]
+// The distant wood, the land and near trees, what people have built, and the plants in front.
+const sheets=[['conifers',19,conifers],['back',20,back],['middle',30,middle],['front',50,front]]
+const wood=[144,232,128,128] // sway.py, WOOD
 const lamp=[793,270]        // pixel of the painting, see lamp in plates.frag
 const veils={none:0,few:.35,some:.6,many:.8,most:.9}
 
@@ -23,6 +24,7 @@ const veils={none:0,few:.35,some:.6,many:.8,most:.9}
 const holds=(row,x)=>!row||x<0||x>=cells.columns||parseInt(row[x>>2],16)>>(3-(x&3))&1
 const deep=(x,y)=>[-1,0,1].every(j=>[-1,0,1].every(i=>holds(cells.hidden[y+j],x+i)))
 function pieces(name){
+  if(name==='conifers')return new Float32Array(wood)
   const side=cells.cell/3,list=[]
   cells[name].forEach((row,y)=>{
     let from=-1
@@ -82,8 +84,11 @@ function burning(hour,time){
 
 export async function plates({stage,settings}){
   const {gl}=stage
-  const pictures=await Promise.all([back,middle,front,cover,sway,plan,lit,heads].map(picture))
-  const shader=name=>'#define '+name.toUpperCase()+'\n#define PLATE '+name+'\n'+fragment
+  const [covers,wind,planes,light,rails,...pictures]=await Promise.all([cover,sway,plan,lit,heads,...sheets.map(sheet=>sheet[2])].map(picture))
+  const shader=name=>{
+    const layer=name==='conifers'?'BACK\n#define CONIFERS':name==='back'?'BACK\n#define CANOPY':name.toUpperCase()
+    return '#define '+layer+'\n#define PLATE '+name+'\n'+fragment
+  }
   await stage.prepare(...sheets.map(([name])=>[vertex,shader(name)]),[vertex,halo])
   for(const [n,[name]] of sheets.entries()){
     stage.texture(name,pictures[n],{mips:true})
@@ -94,15 +99,15 @@ export async function plates({stage,settings}){
     // Leaves have the light of their plate: they find the lamp and the clouds in the same values.
     return {order,draw(values){stage.use(program,Object.assign(values,extra(values)));stage.quads(buffer)}}
   })
-  stage.texture('cover',pictures[3],{mips:true})
+  stage.texture('cover',covers,{mips:true})
   await stage.rest()
-  stage.texture('soften',pictures[4])
-  stage.texture('plan',pictures[5],{kind:'exact'})
+  stage.texture('soften',wind)
+  stage.texture('plan',planes,{kind:'exact'})
   await stage.rest()
-  stage.texture('lit',pile(pictures[6]))
-  stage.texture('heads',pictures[7],{kind:'mask',mips:true})
+  stage.texture('lit',pile(light))
+  stage.texture('heads',rails,{kind:'mask',mips:true})
   stage.texture('crown',relief(),{mips:true,wrap:gl.REPEAT})
-  const own={veil:0,lantern:[lamp[0],lamp[1],0,0]}
+  const own={wood,veil:0,lantern:[lamp[0],lamp[1],0,0]}
   let time=0
   function extra(values){
     own.veil=veils[settings.clouds]*Math.min(1,values.sunUp)*values.phase[0]

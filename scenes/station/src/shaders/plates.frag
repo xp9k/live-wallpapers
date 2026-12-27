@@ -1,5 +1,9 @@
 // One painted plate in the light of the hour. BACK, MIDDLE or FRONT is defined by plates.js, PLATE is its picture.
 uniform sampler2D PLATE,cover,soften,plan,lit,crown,heads;
+uniform vec4 wood;       // box of the conifers behind the left branch
+#ifdef CANOPY
+uniform sampler2D conifers;
+#endif
 uniform float hour;     // 0..24
 uniform float veil;     // how much of the land lies in the shadow of clouds
 uniform vec4 lantern;   // the hanging lamp: pixel, light now, 0
@@ -103,7 +107,16 @@ void main(){
   vec2 uv=at/size;
   // The level of detail is told, never guessed from the neighbours: a leaf ends in the middle of them.
   float fine=max(0.,log2(3./pixels));
-#ifdef MIDDLE
+#ifdef CONIFERS
+  // Each crown responds to the gust at its tip. Bend sideways from a fixed base,
+  // fading to zero before the first tower and the little tree on the railcar.
+  float height=clamp((298.-at.y)/47.,0.,1.);
+  float soft=height*height*(1.-smoothstep(246.,250.,at.x));
+  float tip=196.+23.*smoothstep(208.,214.,at.x)+12.*smoothstep(224.,230.,at.x)+16.*smoothstep(236.,242.,at.x);
+  float push=gust(vec2(tip,260.))-.65+.22*sin(breeze.y*1.3+tip*.17);
+  vec2 from=at-vec2(soft*breeze.x*push,0.);
+  uv=from/size;
+#elif defined(MIDDLE)
   float soft=0.;
   vec2 from=at;
 #else
@@ -116,15 +129,27 @@ void main(){
   vec2 from=at-sway(at,soft,give.b);
   uv=from/size;
 #endif
-#ifdef FRONT
+  vec2 source=uv;
+#ifdef CONIFERS
+  source=(from-wood.xy)/wood.zw*vec2(1.,.5);
+  if(source.y<.05)discard;  // leave a margin at the join between paint and masks
+  vec2 masks=textureLod(PLATE,source+vec2(0.,.5),fine).gb;
+  float shown=masks.x;
+#elif defined(FRONT)
   float shown=textureLod(cover,uv,fine).b;
 #elif defined(MIDDLE)
   float shown=textureLod(cover,uv,fine).g;
 #else
   float shown=textureLod(cover,uv,fine).r;
+#ifdef CANOPY
+  // The cut follows the moving branch. Individual leaves already use this cut in leaves.py.
+  vec2 local=(from-wood.xy)/wood.zw;
+  if(local.y>.05&&all(lessThan(abs(local-.5),vec2(.5))))
+    shown*=textureLod(conifers,vec2(local.x,.5+.5*local.y),fine).r;
+#endif
 #endif
   if(shown<.004)discard;
-  vec3 paint=soft*breeze.x>.02&&pixels>2.4?sharp(PLATE,uv).rgb:textureLod(PLATE,uv,max(0.,fine-.4)).rgb;
+  vec3 paint=soft*breeze.x>.02&&pixels>2.4?sharp(PLATE,source).rgb:textureLod(PLATE,source,max(0.,fine-.4)).rgb;
 
   // Leaves tell their light by their tone, everything else by its plane.
   float tone=luma(paint),leafy=smoothstep(.02,.11,paint.g-max(paint.r,paint.b)),painted=smoothstep(.20,.62,tone);
@@ -136,6 +161,10 @@ void main(){
   vec2 land=textureLod(lit,uv,0.).rg;
   float rim=land.g;
   far=land.r;
+#ifdef CONIFERS
+  rim=masks.y;
+  far=max(.30,far);
+#endif
   leaf=max(leafy,step(far,.7));       // nothing but plants, whatever their tone
 #elif defined(FRONT)
   float rim=textureLod(lit,uv,0.).b;
