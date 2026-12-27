@@ -1,5 +1,6 @@
-# Keeps the tag "latest" on the commit of the newest release. Started by every published release,
-# drafts and pre-releases do not count. It can also be started by hand on the Actions page.
+# Keeps the tag "latest" on the newest release. The page of a tag cannot show the release of another
+# tag, so the text of "latest" is the name of the release and a link to it. Started by every
+# published release, drafts and pre-releases do not count, or by hand on the Actions page.
 name: Latest tag
 on:
   release:
@@ -15,13 +16,16 @@ jobs:
       - name: Move the tag to the newest release
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          REPO: repos/${{ github.repository }}
         run: |
-          version=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
-          commit=$(gh api "repos/$GH_REPO/commits/tags/$version" --jq .sha)
-          if gh api "repos/$GH_REPO/git/ref/tags/latest" --silent; then
-            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$commit" -F force=true --silent
+          newest=$(gh api "$REPO/releases/latest")
+          version=$(jq -r .tag_name <<< "$newest")
+          text=$(jq -r '.name + "\n\n" + .html_url' <<< "$newest")
+          commit=$(gh api "$REPO/commits/tags/$version" --jq .sha)
+          tag=$(gh api "$REPO/git/tags" -f tag=latest -f message="$text" -f object="$commit" -f type=commit --jq .sha)
+          if gh api "$REPO/git/ref/tags/latest" --silent; then
+            gh api -X PATCH "$REPO/git/refs/tags/latest" -f sha="$tag" -F force=true --silent
           else
-            gh api "repos/$GH_REPO/git/refs" -f ref=refs/tags/latest -f sha="$commit" --silent
+            gh api "$REPO/git/refs" -f ref=refs/tags/latest -f sha="$tag" --silent
           fi
           echo "latest is $version, $commit"

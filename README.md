@@ -2,6 +2,8 @@
 
 Живые обои на WebGL 2 для Windows (Lively Wallpaper), MOS 12 (KDE Plasma 5) и MOS 13 (KDE Plasma 6). Свет в каждой сцене следует часам компьютера, у каждой, кроме New Year и Station, есть трёхмерная версия и лёгкая 2.5D. Интернет для работы не нужен.
 
+**[Скачать последнюю версию](https://github.com/xp9k/live-wallpapers/releases/latest)**
+
 На анимациях полные сутки, от полудня до полудня, за 12 секунд.
 
 ### Station - Live Wallpaper
@@ -42,7 +44,7 @@
 
 ## Готовые файлы
 
-Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Тег `latest` всегда указывает на последний выпуск, после публикации его передвигает `.github/workflows/latest.yml`.
+Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Последний выпуск всегда открывается по ссылке [releases/latest](https://github.com/xp9k/live-wallpapers/releases/latest). Тег `latest` стоит на его коммите, после публикации его передвигает `.github/workflows/latest.yml`.
 
 | Система | Файл | Инструкция |
 |---|---|---|
