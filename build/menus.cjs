@@ -14,7 +14,11 @@ const lists = {
   weather: ['Погода', {sunny: 'Солнечно', overcast: 'Пасмурно', shower: 'Небольшой дождь', rain: 'Сильный дождь',
     storm: 'Шторм с грозой', changes: 'Меняется по кругу', random: 'Случайная'}],
   clouds: ['Облака', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много', most: 'Почти всё небо'}],
-  animals: ['Животные', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много'}]
+  animals: ['Животные', {none: 'Нет', few: 'Мало', some: 'Обычно', many: 'Много'}],
+  snowfall: ['Снегопад', {none: 'Нет', light: 'Редкие снежинки', some: 'Обычный', heavy: 'Сильный', blizzard: 'Метель',
+    storm: 'Сильная метель (замок едва виден)'}],
+  garland: ['Огни на ели', {warm: 'Тёплые, спокойно мерцают', colour: 'Разноцветные, плавно переливаются', chase: 'Бегущие огни',
+    show: 'Праздничные (режимы сменяются)'}]
 };
 // Settings that only the 3D version knows, each scene has some of them: name and a text for every
 // value. They say what the user sees, not numbers.

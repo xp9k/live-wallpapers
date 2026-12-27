@@ -75,6 +75,9 @@ for scene in "$@"; do
     case "$scene" in
         beach) id=org.xp9k.beach midnight=22 noon=12 more="d.writeConfig('weather', 'sunny');"
             night='mean<.28&&mean>.025&&mean.b>1.3*mean.r?1:0' day='mean>.35&&mean.b>mean.r?1:0' ;;
+        # Windows and the fir keep the night partly warm: it is told from the still picture of the dusk by its darkness.
+        castle) id=org.xp9k.castle versions=only noon=12
+            night='mean<.22&&mean>.03?1:0' day='mean>.42?1:0' ;;
         cave) id=org.xp9k.cave ;;
         # The lamps keep the night warm: it is darker than the still picture of the evening and
         # brighter than its blur while the scene is loading. Only the day is less yellow.

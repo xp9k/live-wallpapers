@@ -1,0 +1,14 @@
+{
+  "AppVersion": "2.0.6.1",
+  "Title": "Winter Castle - Live Wallpaper",
+  "Thumbnail": "thumbnail.jpg",
+  "Preview": "preview.gif",
+  "Desc": "Двор старого замка зимой: ель в огнях, тёплые окна, фонари на ветру, часы на башне показывают время. Свет меняется по часам компьютера, снегопад от ясного воздуха до сильной метели.",
+  "Author": "xp9k",
+  "License": null,
+  "Contact": "https://github.com/xp9k/live-wallpapers",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": null,
+  "IsAbsolutePath": false
+}

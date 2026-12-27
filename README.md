@@ -1,10 +1,16 @@
 # Live Wallpapers
 
-Живые обои на WebGL 2 для Windows (Lively Wallpaper), MOS 12 (KDE Plasma 5) и MOS 13 (KDE Plasma 6). Свет в каждой сцене следует часам компьютера, у каждой, кроме New Year и Station, есть трёхмерная версия и лёгкая 2.5D. Интернет для работы не нужен.
+Живые обои на WebGL 2 для Windows (Lively Wallpaper), MOS 12 (KDE Plasma 5) и MOS 13 (KDE Plasma 6). Свет в каждой сцене следует часам компьютера, у каждой, кроме New Year, Station и Winter Castle, есть трёхмерная версия и лёгкая 2.5D. Интернет для работы не нужен.
 
 **[Скачать последнюю версию](https://github.com/xp9k/live-wallpapers/releases/latest)**
 
 На анимациях полные сутки, от полудня до полудня, за 12 секунд.
+
+### Winter Castle - Live Wallpaper
+
+Двор старого замка зимой: высокая ель в 1500 огнях, у которой каждая ветвь сама отвечает на ветер, тёплые окна большого зала, фонари на ветру, часы на башне показывают время. Снегопад настраивается от ясного воздуха до сильной метели. [scenes/castle](scenes/castle)
+
+![Winter Castle: сутки за 12 секунд](scenes/castle/docs/preview.gif)
 
 ### Station - Live Wallpaper
 
@@ -48,7 +54,7 @@
 
 | Система | Файл | Инструкция |
 |---|---|---|
-| Windows | `beach-wallpaper-win-<версия>.zip`, `cave-wallpaper-win-<версия>.zip`, `ny-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `station-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
+| Windows | `beach-wallpaper-win-<версия>.zip`, `castle-wallpaper-win-<версия>.zip`, `cave-wallpaper-win-<версия>.zip`, `ny-wallpaper-win-<версия>.zip`, `ocean-paradise-wallpaper-win-<версия>.zip`, `station-wallpaper-win-<версия>.zip`, `tlou-wallpaper-win-<версия>.zip` | `scenes/<сцена>/docs/windows.md` |
 | MOS 12 | `live-wallpapers-<версия>-1.mos12.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
 | MOS 13 | `live-wallpapers-<версия>-1.mos13.noarch.rpm`, все сцены | [docs/mos.md](docs/mos.md) |
 
@@ -68,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File build/build.ps1
 
 | Команда | Результат |
 |---|---|
-| `build/build.ps1` | шесть ZIP и общий RPM для MOS 12 и MOS 13 |
+| `build/build.ps1` | семь ZIP и общий RPM для MOS 12 и MOS 13 |
 | `build/build.ps1 -Scene cave` | только эта сцена: её ZIP и отдельный RPM |
 | `build/build.ps1 -Scene cave,tlou` | то же для нескольких сцен, у каждой свой RPM |
 | `build/build.ps1 -Target windows` | только ZIP, без WSL |
@@ -85,7 +91,7 @@ npm test -- cave            # состав пакетов и страница в
 npm run still -- cave       # still.jpg и docs/screenshot.jpg после изменения сцены
 npm run preview -- cave     # docs/preview.gif: сутки за 12 секунд (нужен gifski)
 sh build/rpm.sh mos12 live-wallpapers                      # RPM, от root в контейнере
-sh build/desktop.sh mos12 live-wallpapers beach cave ny ocean station tlou  # снимки в Plasma, .cache/desktop
+sh build/desktop.sh mos12 live-wallpapers beach castle cave ny ocean station tlou  # снимки в Plasma, .cache/desktop
 ```
 
 ## Устройство
@@ -109,7 +115,7 @@ scenes/<сцена>/
 
 ## Лицензии
 
-New Year и Ocean Paradise: MIT, [scenes/ny/LICENSE](scenes/ny/LICENSE), [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave, Station и TLOU своей лицензии нет. Three.js: MIT, [build/libs/three/LICENSE](build/libs/three/LICENSE).
+New Year и Ocean Paradise: MIT, [scenes/ny/LICENSE](scenes/ny/LICENSE), [scenes/ocean/LICENSE](scenes/ocean/LICENSE). У Beach, Cave, Station, TLOU и Winter Castle своей лицензии нет. Three.js: MIT, [build/libs/three/LICENSE](build/libs/three/LICENSE).
 
 TLOU - Live Wallpaper: фанатская работа по мотивам The Last of Us, не связана с Naughty Dog и Sony Interactive Entertainment.
 

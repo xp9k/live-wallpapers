@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "org.xp9k.castle",
+    "Name": "Winter Castle - Live Wallpaper",
+    "Description": "The snowy courtyard of an old castle: a fir with lights, warm windows, lanterns in the wind, a clock tower, snowfall up to a severe storm.",
+    "Description[ru]": "Заснеженный двор старого замка: ель в огнях, тёплые окна, фонари на ветру, башня с часами, снегопад вплоть до сильной метели.",
+    "Authors": [
+      {
+        "Name": "xp9k",
+        "Website": "https://github.com/xp9k"
+      }
+    ],
+    "Website": "https://github.com/xp9k/live-wallpapers",
+    "BugReportUrl": "https://github.com/xp9k/live-wallpapers/issues",
+    "Icon": "preferences-desktop-wallpaper"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

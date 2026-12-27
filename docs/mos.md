@@ -27,6 +27,7 @@ Plasma, без интернета. Отдельный браузер, Node.js и
 - [Ocean Paradise - Live Wallpaper](../scenes/ocean/docs/settings.md)
 - [Station - Live Wallpaper](../scenes/station/docs/settings.md)
 - [TLOU - Live Wallpaper](../scenes/tlou/docs/settings.md)
+- [Winter Castle - Live Wallpaper](../scenes/castle/docs/settings.md)
 
 В RPM вместо этого списка попадают сами описания.
 <!-- /scenes -->
