@@ -1,31 +1,56 @@
-# Keeps the tag "latest" on the newest release. The page of a tag cannot show the release of another
-# tag, so the text of "latest" is the name of the release and a link to it. Started by every
-# published release, drafts and pre-releases do not count, or by hand on the Actions page.
-name: Latest tag
+# Keeps the release "latest" the same as the newest release: its tag, description and files. GitHub
+# ties a release to a single tag, so a tag alone would open a page without downloads. Started by every
+# published, edited or deleted release, or by hand on the Actions page: files added to a published
+# release later do not start it.
+name: Latest release
 on:
   release:
-    types: [released]
+    types: [released, edited, deleted]
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: latest-tag
+concurrency: latest-release
 jobs:
-  move:
+  copy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Move the tag to the newest release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: repos/${{ github.repository }}
+      - name: Read the newest release
         run: |
-          newest=$(gh api "$REPO/releases/latest")
-          version=$(jq -r .tag_name <<< "$newest")
-          text=$(jq -r '.name + "\n\n" + .html_url' <<< "$newest")
-          commit=$(gh api "$REPO/commits/tags/$version" --jq .sha)
-          tag=$(gh api "$REPO/git/tags" -f tag=latest -f message="$text" -f object="$commit" -f type=commit --jq .sha)
-          if gh api "$REPO/git/ref/tags/latest" --silent; then
-            gh api -X PATCH "$REPO/git/refs/tags/latest" -f sha="$tag" -F force=true --silent
+          gh api "repos/$GH_REPO/releases/latest" > newest.json
+          version=$(jq -r .tag_name newest.json)
+          test "$version" != latest
+          echo "version=$version" >> "$GITHUB_ENV"
+          echo "title=Latest: $(jq -r .name newest.json)" >> "$GITHUB_ENV"
+          {
+            echo "Здесь всегда последний выпуск, сейчас это [$version]($(jq -r .html_url newest.json))."
+            echo
+            jq -r .body newest.json
+          } > notes.md
+          gh release download "$version" --dir files
+      - name: Move the tag
+        run: |
+          commit=$(gh api "repos/$GH_REPO/commits/tags/$version" --jq .sha)
+          if gh api "repos/$GH_REPO/git/ref/tags/latest" --silent; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$commit" -F force=true --silent
           else
-            gh api "$REPO/git/refs" -f ref=refs/tags/latest -f sha="$tag" --silent
+            gh api "repos/$GH_REPO/git/refs" -f ref=refs/tags/latest -f sha="$commit" --silent
           fi
-          echo "latest is $version, $commit"
+      - name: Copy the release
+        run: |
+          # The badge "Latest" stays on the release with the number of the version.
+          if gh release view latest > /dev/null; then
+            gh release upload latest files/* --clobber
+            gh release edit latest --title "$title" --notes-file notes.md --latest=false
+            gh release view latest --json assets --jq '.assets[].name' | while read -r name; do
+              test -e "files/$name" || gh release delete-asset latest "$name" --yes
+            done
+          else
+            gh release create latest files/* --verify-tag --title "$title" --notes-file notes.md --latest=false
+          fi
+          echo "latest is $version"

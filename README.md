@@ -44,7 +44,7 @@
 
 ## Готовые файлы
 
-Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Последний выпуск всегда открывается по ссылке [releases/latest](https://github.com/xp9k/live-wallpapers/releases/latest). Тег `latest` стоит на его коммите, после публикации его передвигает `.github/workflows/latest.yml`.
+Публикуются в [Releases](https://github.com/xp9k/live-wallpapers/releases), сборка складывает их в `dist/`. Последний выпуск всегда открывается по ссылке [releases/latest](https://github.com/xp9k/live-wallpapers/releases/latest). Тег [latest](https://github.com/xp9k/live-wallpapers/releases/tag/latest) открывает его копию с тем же описанием и файлами, после публикации её обновляет `.github/workflows/latest.yml`.
 
 | Система | Файл | Инструкция |
 |---|---|---|
