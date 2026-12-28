@@ -21,9 +21,10 @@ int slotAt(int n,int x,int k,vec4 a,float y,float far){
   }
   if(at<0)return at;
   float s=PUT(n,at).x;
+  bool free=true;
   for(int m=0;m<6;m++){
     vec4 one=PUT(x,m);
-    if(m!=k&&one.w>0.&&CLOCK(x,m).y>=0.&&abs(one.x-s)<least)return -1;
+    if(m!=k&&one.w>0.&&CLOCK(x,m).y>=0.&&abs(one.x-s)<least)free=false;
   }
-  return at;
+  return free?at:-1;
 }
