@@ -1,7 +1,8 @@
-import {painter,under,curve,closed,blob,stroke,oval,flesh,outline,inked,lit,shaded,deep,line} from './ink.js'
-import {facing,skull,chain,clamp,mix,ease,hold,sometimes} from './body.js'
+import {painter,under,curve,closed,blob,stroke,oval,flesh,outline,inked,melting,lit,shaded,deep,line} from './ink.js'
+import {facing,aspect,skull,chain,clamp,mix,ease,hold,sometimes,between,chance,choose} from './body.js'
 import {life,travel,glance,welcome} from './life.js'
-import {way,lasting,turning,place,here,face,go,open,where,carry,axis,shade,gaits} from './way.js'
+import {way,ways,legs,covered,lasting,place,here,where,axis,shade,mirrorShare} from './way.js'
+import {steps,handed,brace,period,tread} from './shiba-legs.js'
 import {catAt} from './cat.js'
 import {platform} from '../layout.js'
 
@@ -54,7 +55,10 @@ const scratch={...sit,
   turn:[22],hip:[-8.5,11.2,-1,10.6],mid:[-5,21,-1.6,9.6],chest:[3,29.6,-1.4,9.4],neck:[8,38.4,.4,7.9],
   thighN:[-3.6,12.4,6.4,8.2],kneeN:[6,17,10.6,4.9],hockN:[.6,25.4,11.6,2.9],heelN:[5.6,31,10.6,2.7],toeN:[9.4,34.6,9.4,3.1],
   head:[12.2,45.8,3,1.1],look:[44,-10,26],eyes:[.1,.3,0,0],ears:[-.6,0,.35]}
-export const poses={stand,sit,down,curl,bow,scratch}
+// Lying with the head on the paws.
+const flat={...down,
+  chest:[11.8,13.8,0,9.4],neck:[18,17.4,0,7.6],head:[23.6,14.4,0,1.1],look:[32,-3,0],ears:[0,0,.12]}
+export const poses={stand,sit,down,flat,curl,bow,scratch}
 
 // The skin of a row of joints as places: s goes along them (0 the first, 1 the second ..., beyond the ends
 // over their round caps), the angle round them: 0 is where "toward" shows, 90 the side of N. Places that
@@ -120,11 +124,12 @@ function pelt(view,joints,toward,hand=1){
     round(from,to,size){const path=new Path2D();for(let s=from;s<=to+.01;s+=.125)circle(path,s,size);return path}}
 }
 
-export function drawShiba(b,p,sun,{wide=.62,shine=0,wag=0,pant=0}={}){
+export function drawShiba(b,p,sun,look){melting(b,p.turn[0],(as,b)=>paintShiba(b,p,sun,look,as))}
+function paintShiba(b,p,sun,{wide=.62,shine=0,wag=0,pant=0}={},as){
   const {paint}=b,view=facing(p.turn[0]),paintPart=painter(b,sun,.44,ink),part=(limbs,how)=>paintPart(limbs,{colour:black,step:1,...how})
-  const across=Math.cos(p.turn[0]*Math.PI/180),toUs=Math.sin(p.turn[0]*Math.PI/180),near=across>=0?'N':'F',far=near==='N'?'F':'N'
+  const [across,toUs]=aspect(p.turn[0]),[beside,to]=aspect(as),near=beside>=0?'N':'F',far=near==='N'?'F':'N',seen=facing(as)
   // Which end of the body is before us: 1 the chest, -1 the rump, 0 it is seen from the side.
-  const end=toUs>.77?1:toUs<-.77?-1:0
+  const end=to>.77?1:to<-.77?-1:0
   const n=view(...p.chest),open=ease((toUs-.2)/.6),head=view(...p.head),names=[['thigh','knee','hock','heel','toe'],['shoulder','elbow','wrist','paw']]
   {
     const x=['pawN','pawF','toeN','toeF'].map(k=>view(...p[k])[0]),h=view(...p.hip)[0],w=p.hip[3]*.8,low=p.hip[1]<16
@@ -143,7 +148,7 @@ export function drawShiba(b,p,sun,{wide=.62,shine=0,wag=0,pant=0}={}){
           if(loose>.1)paint(skin.band([[-.1,-8,8],[.4,-28,28],[1.1,-38,38],[2,-50,50]].map(([s,a,z])=>[s,270+a*loose,270+z*loose]),3),tan)
           cover(skin.beyond(1.5,.3,.1,loose*.6,loose>.25),tan)
           paint(skin.band([[.8,-20,20],[1.3,-48,48],[2.2,-56,56],[4.4,-70,70]]),cream)
-          if(toUs>-.72)cover(skin.beyond(3.15,.2,.1),cream)
+          if(to>-.72)cover(skin.beyond(3.15,.2,.1),cream)
         }
       }})
     if(before)toes(j[j.length-1])
@@ -170,7 +175,7 @@ export function drawShiba(b,p,sun,{wide=.62,shine=0,wag=0,pant=0}={}){
       paint(plume.band([[.6,-20,20],[1.2,-54,54],[3,-60,60],[5.6,-66,66]],11,-.06,8),cream)
     }})
   }
-  const root=view(...ring[0]),knot=ring[4],tipNear=view(knot[0],knot[1],knot[2])[2]>view(knot[0],knot[1],0)[2]
+  const root=view(...ring[0]),knot=ring[4],tipNear=seen(knot[0],knot[1],knot[2])[2]>seen(knot[0],knot[1],0)[2]
   // Both halves reach beyond the seam; the upper one is cut there, so the seam is not seen.
   const base=()=>{const work=()=>half(.3,3.8,[root[0],root[1],7],3);tipNear?work():b.within(plume.round(-.2,3,1.4),work)}
   const rest=()=>{const work=()=>half(2.1,5,undefined,7);tipNear?b.within(plume.round(3,5,1.4),work):work()}
@@ -191,20 +196,20 @@ export function drawShiba(b,p,sun,{wide=.62,shine=0,wag=0,pant=0}={}){
         const e=skin.at(s,a*side);if(e[2]<.5)continue
         paint(stroke([...skin.at(s+.15,(a+1)*side).slice(0,2),e[0],e[1],...skin.at(s-.15,(a+1)*side).slice(0,2)],.5,.05,.05),sheen)
       }
-      if(!end&&toUs<.2)below()
+      if(!end&&to<.2)below()
       if(!end&&p.hip[1]>18)paint(skin.band([[-.2,-40,40],[.6,-58,58],[1.4,-56,56],[2,-30,30]],6),tan),paint(skin.band([[-.2,-30,30],[.6,-42,42],[1.4,-40,40],[1.9,-20,20]],5),cream)
-      if(toUs>-.7&&!asleep){
+      if(to>-.7&&!asleep){
         for(const s of [1,-1]){const tie=(...rows)=>skin.band(rows.map(([at,a,z])=>s>0?[at,a,z]:[at,-z,-a]),4);paint(tie([1.9,40,60],[2.26,3,72],[2.66,42,74]),tan);paint(tie([2.02,44,58],[2.3,9,68],[2.6,46,70]),cream)}
         paint(skin.band([[2.86,-12,12],[3.1,-56,56],[3.5,-74,74],[4.2,-70,70]],5),tan);paint(skin.band([[2.95,-8,8],[3.15,-48,48],[3.5,-64,64],[4.2,-60,60]],4),cream)
       }
     }})
   }
   const lifted=side=>p['toe'+side][1]>14
-  const headFirst=toUs<-.35&&head[2]<n[2]-2&&p.head[1]<p.chest[1]+14,lead=()=>drawHead(b,p,view,part,{wide,shine,pant})
+  const headFirst=to<-.35&&seen(...p.head)[2]<seen(...p.chest)[2]-2&&p.head[1]<p.chest[1]+14,lead=()=>drawHead(b,p,view,part,{wide,shine,pant})
   const list=[()=>drawHead(b,p,view,part,{wide,shine,pant,mouth:true})]
   if(headFirst)list.push(lead)
   // Legs under the far end of the body or on its far side come first, whatever step they take.
-  const legs=end?[[far,end<0,false],[near,end<0,false],[far,end>0,true],[near,end>0,true]]:toUs<0?[[far,true,false],[far,false,false],[near,true,true],[near,false,true]]:[[far,false,false],[far,true,false],[near,false,true],[near,true,true]]
+  const legs=end?[[far,end<0,false],[near,end<0,false],[far,end>0,true],[near,end>0,true]]:to<0?[[far,true,false],[far,false,false],[near,true,true],[near,false,true]]:[[far,false,false],[far,true,false],[near,false,true],[near,true,true]]
   for(const [side,front,before] of legs)if(!before)list.push(()=>leg(side,front,false))
   if(end>0)list.push(...(tipNear?[base,rest]:[rest,base]))
   else if(!tipNear)list.push(rest)
@@ -213,7 +218,7 @@ export function drawShiba(b,p,sun,{wide=.62,shine=0,wag=0,pant=0}={}){
   for(const [side,front,before] of legs)if(before)(!front&&lifted(side)?late:list).push(()=>leg(side,front,true))
   if(end<0)list.push(below)
   // The tail lies over the head when it is nearer: seen from behind, and in sleep over the nose.
-  const over=toUs<-.35||lying>.5,tail=()=>{if(end<=0)list.push(...(tipNear?[base,rest]:[base]))}
+  const over=to<-.35||lying>.5,tail=()=>{if(end<=0)list.push(...(tipNear?[base,rest]:[base]))}
   if(!over)tail()
   if(!headFirst)list.push(lead)
   if(over)tail()
@@ -348,117 +353,212 @@ function drawHead(b,p,view,part,{wide,shine,pant,mouth}){
 }
 
 // Its day: it comes along the platform, sits down like one who waits for a train, looks down the
-// track, rests with the tongue out, strolls to the far end and back and goes again. By night it sleeps under the lamp of the shelter.
+// track, rests with the tongue out, plays by itself, strolls to the far end and back and goes again. By night it sleeps under the lamp of the shelter.
 const late={head:0,look:0,ears:0,eyes:0,mouth:0,tail0:.1,tail1:.12,tail2:.14,tail3:.16,tail4:.18,tail5:.2,hip:.12,turn:.05}
 const feet=['pawN','pawF','wristN','wristF','toeN','toeF','heelN','heelF','hockN','hockF']
-const size=1.3,rest=poses.stand.turn[0],stroll={speed:56,wide:31,lift:4.4},run={gait:gaits.trot,speed:128,wide:38,lift:6}
-// Beside the board, twice in the middle of the platform, before the shelter, under its roof. It comes from beyond the right edge of the picture.
-const places=[[1180,588],[1088,553],[985,528],[738,520],[712,469]].map(([x,y])=>place(x,y,platform.top,size)),shelter=places[4]
-const outside={...place(1350,672,platform.top,size),hides:true}
+const size=1.3,rest=poses.stand.turn[0],spotAt=([x,y])=>place(x,y,platform.top,size)
+// Beside the board, in the middle of the platform, before the shelter; under its roof. It comes from beyond the right edge of the picture.
+const places=[[1180,588],[1088,553],[985,528],[738,520],[1010,578],[905,552],[1236,622],[812,522],[676,490]].map(spotAt),shelter=spotAt([712,469])
+const exits=[[1350,672],[1350,636]].map(one=>({...spotAt(one),hides:true}))
+// Close to the grass or to the edge: there it goes past the cat or steps aside for it.
+const sides=[[770,531],[800,494],[850,553],[940,510],[1040,622],[1060,530],[1180,665],[1170,562]].map(spotAt)
 // The far end of the platform. The way there leads past the front post of the shelter.
-const end=place(497,430,platform.top,size),post=[640,469]
-const roads=new Map()
-function road(a,b){
-  const key=[a.x,a.y,b.x].join()
-  if(!roads.has(key)){
-    const far=a===end||b===end
-    roads.set(key,{...way([[a.x,a.y],...far?[post]:[],[b.x,b.y]],platform.top,size),far})
+const end=spotAt([497,430]),post=[640,469]
+// Where the stones are free: between the grass and the shelter behind and the edge before.
+const back=[[640,458],[700,464],[800,490],[850,497],[944,507],[1009,515],[1143,541],[1280,583],[1360,606]],brink=[[560,474],[581,480],[760,540],[904,590],[1029,636],[1160,680],[1360,752]]
+const high=(points,x)=>{let i=1;while(i<points.length-1&&points[i][0]<x)i++;const [a,b]=[points[i-1],points[i]];return mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))}
+const floor=(x,y)=>y>high(back,x)+2&&y<high(brink,x)-7
+const roads=new WeakMap()
+// The ways from one place to another: the two legs of it in either order.
+function ways2(a,b){
+  if(!roads.has(a))roads.set(a,new Map())
+  const known=roads.get(a)
+  if(!known.has(b)){
+    if(a===end||b===end)known.set(b,[{...way([[a.x,a.y],post,[b.x,b.y]],platform.top,size),far:true}])
+    else{
+      const p=[a.x,a.y],q=[b.x,b.y],one=legs(p,q),two=one.length>1?[[a.x+b.x-one[0][0],a.y+b.y-one[0][1]],q]:null
+      const all=[one,two].filter(Boolean).map(bends=>way([p,q],platform.top,size,[p,...bends]))
+      const good=all.filter(road=>{for(let d=0;d<=road.length;d+=12){const {x,y}=road.at(d);if(!floor(x,y))return false}return true})
+      known.set(b,good.length?good:all.slice(0,1))
+    }
   }
-  return roads.get(key)
+  return known.get(b)
 }
-const pace=road=>road.length>330&&!road.far?run:stroll,apart=(a,b)=>{const s=(a.scale+b[2])/2;return Math.hypot((a.x-b[0])/(54*s),(a.y-b[1])/(23*s))}
+// A part of a way.
+const cut=(road,from,to)=>({length:to-from,first:road.at(from).turn,last:road.at(to).turn,at:done=>road.at(from+clamp(done,0,to-from))})
+const near=(a,b)=>{const s=(a.scale+b[2])/2;const x=(a.x-b[0])/(54*s),y=(a.y-b[1])/(23*s);return Math.sqrt(x*x+y*y)}
 const night=hour=>hour>20.8||hour<5.4
-// Seconds from now until the cat comes too near to one who is at spot(seconds), up to "length".
-function free(m,settings,spot,length){
-  for(let t=0;t<length;t+=.4){const cat=catAt(m.now+t,m.clock,settings);if(cat&&apart(spot(t),cat)<1)return t}
+// The cat at a moment, looked up four times a second.
+const beat=.25
+function cat(m,settings,n){
+  m.cats??=new Map()
+  if(!m.cats.has(n))m.cats.set(n,catAt(n*beat,m.clock,settings))
+  return m.cats.get(n)
+}
+// Seconds from now until the cat comes too near to one who stays here, up to "length".
+function free(m,settings,length){
+  for(let n=Math.ceil(m.now/beat),t;(t=n*beat-m.now)<length;n++){const q=cat(m,settings,n);if(q&&near(m.at,q)<1)return t}
   return length
 }
-// How long a way takes with the turn before it, and where it is on it.
-function trip(m,to){
-  const one=road(m.at,to),begin=m.at.hides?0:1+turning(m.turn,one.first),all=begin+lasting(one.length,pace(one).speed)
-  return {all,spot:t=>one.at(Math.max(0,t-begin-.27)*pace(one).speed)}
+// The nearest that the cat comes on such a way and for "stay" seconds after it; it stops looking below "least".
+function room(m,settings,{to,all,spot},stay,least=0){
+  let most=9
+  for(let n=Math.ceil(m.now/beat),long=all+(to.hides?0:stay),t;(t=n*beat-m.now)<long;n++){
+    const q=cat(m,settings,n)
+    if(q)most=Math.min(most,near(spot(t),q))
+    if(most<least)break
+  }
+  return most
 }
-// Is the way free, and the place for "stay" seconds after it?
-const clear=(m,settings,to,stay)=>{
-  const {all,spot}=trip(m,to),long=all+(to.hides?0:stay)
-  return to!==m.at&&free(m,settings,t=>t<all?spot(t):to,long)>=long
+// How it goes this time: strolling, brisk, with the nose on the ground, or at a trot when it is far.
+function pace(dice,length,far,hurry){
+  const x=dice(),some=(a,b)=>a+(b-a)*dice()
+  if(length>300&&!far&&(hurry||x<.62)){const speed=some(104,136);return {gait:steps.trot,speed,wide:speed*.2,lift:5.4,quick:true}}
+  if(x>.86&&!hurry)return {gait:steps.walk,speed:some(34,42),wide:19,lift:3,nose:true}
+  const speed=hurry?some(60,70):some(44,68)
+  return {gait:steps.walk,speed,wide:14+speed*.17,lift:3.8}
 }
-// The far end is narrow, nobody can step aside there: does the cat stay away from it until the dog is back?
-function alone(m,settings){
-  const long=trip(m,end).all+40
-  for(let t=0;t<long;t+=.4){const cat=catAt(m.now+t,m.clock,settings);if(cat&&cat[0]<690)return false}
-  return true
+// One way of getting somewhere: its steps, how long it takes, and where it is after so many seconds.
+// other: in the other order of the legs; via: by another place; wait: seconds before it starts; plain: without a stop.
+function tour(m,dice,to,{other=0,via,wait=0,plain=false,hurry=false}={}){
+  const list=[],some=(a,b)=>a+(b-a)*dice()
+  let at=m.at,turn=m.turn,all=0
+  const add=(...step)=>{list.push([all,...step]);all+=step[1]+step[2]}
+  const face=to=>{const sweep=ways(turn,to);if(Math.abs(sweep)>1)add('stand',0,.3+Math.abs(sweep)/96,'turn',{at,from:turn,turn:turn+sweep});turn=to}
+  if(!at.hides)add('stand',.7,(hurry?.2:some(.2,1))+wait,'look',{at,turn})
+  for(const goal of via?[via,to]:[to]){
+    const roads=ways2(at,goal),road=roads[other%roads.length],how=pace(dice,road.length,road.far,hurry)
+    at.hides?turn=axis(road.first):face(axis(road.first))
+    let from=0
+    const go=(until,at2)=>{const one=from||until<road.length?cut(road,from,until):road;add('stand',0,lasting(one.length,how.speed),'walk',{road:one,pace:how,at:at2,turn:one.last});at=at2;turn=axis(one.last);from=until}
+    if(!plain&&road.length>150&&dice()<(how.quick?.2:.5)){
+      // It stops on a straight piece, looks or sniffs, and goes on.
+      const d=road.length*some(.3,.72),spot=road.at(d)
+      if(road.at(d-30).turn===spot.turn&&road.at(d+30).turn===spot.turn){
+        go(d,{x:spot.x,y:spot.y,scale:spot.scale,lean:0})
+        const x=dice();x<.45?add('stand',.3,some(1,2.6),'look',{at,turn}):x<.85?add('stand',.3,some(1.4,3),'sniff',{at,turn}):add('stand',.3,some(2,3.4),'point',{at,turn})
+      }
+    }
+    go(road.length,goal)
+  }
+  // Then it shows us its face, not always from the same side.
+  if(!to.hides){
+    const seen=to===end?[22.5]:[22.5,45,67.5,112.5,135,157.5].sort((a,b)=>Math.abs(ways(turn,a))-Math.abs(ways(turn,b)))
+    face(seen[dice()<.6||seen.length<2?0:1])
+  }
+  return {to,turn,all,steps:list.map(one=>one.slice(1)),spot(t){let i=list.length-1;while(i&&list[i][0]>t)i--;const [start,,,,act,data]=list[i];return where({act,data},t-start)}}
 }
-// The place on the way to which it keeps the farthest from the cat, when none is free.
-function widest(m,settings){
-  let best=outside,most=-1
-  for(const to of [outside,...places])if(to!==m.at){
-    const {all,spot}=trip(m,to)
-    let least=9
-    for(let t=0;t<all;t+=.4){const cat=catAt(m.now+t,m.clock,settings);if(cat)least=Math.min(least,apart(spot(t),cat))}
-    if(least>most){most=least;best=to}
+const mixed=(dice,list)=>list.map(one=>[dice(),one]).sort((a,b)=>a[0]-b[0]).map(one=>one[1])
+// A way to one of these places that does not meet the cat, with "stay" quiet seconds after it. When none is
+// free now, it waits a little for one, as long as it can stay where it is ("calm"), or goes round.
+function search(m,settings,dice,list,stay,calm,left=1e9){
+  const goals=mixed(dice,list.filter(to=>to!==m.at)),good=one=>one.all<left&&room(m,settings,one,stay,1.15)>=1.15?one:null
+  for(const to of goals){const one=good(tour(m,dice,to,{other:dice()<.5?0:1}));if(one)return one}
+  for(let wait=0;wait<Math.min(24,calm);wait+=wait<6?1.5:3)for(const to of goals)for(const other of [0,1]){const one=good(tour(m,dice,to,{other,wait,plain:true,hurry:true}));if(one)return one}
+  for(const wait of [0,3,7])if(wait<calm)for(const via of [...mixed(dice,places),...mixed(dice,sides)])if(via!==m.at)for(const to of goals.slice(0,3))if(via!==to)for(const other of [0,1]){const one=good(tour(m,dice,to,{via,other,wait,plain:true,hurry:true}));if(one)return one}
+  return null
+}
+// None is free: the one that keeps the farthest from the cat.
+function widest(m,settings,dice,list,calm,left=1e9){
+  let best,most=-1
+  for(const wait of [0,2,5])if(!wait||wait<calm)for(const via of [undefined,...places,...sides])for(const to of list)if(to!==m.at&&via!==m.at&&via!==to)for(const other of [0,1]){
+    const one=tour(m,dice,to,{via,other,wait,plain:true,hurry:true})
+    if(best&&one.all>left)continue
+    const least=room(m,settings,one,10,most)
+    if(least>most){most=least;best=one}
+    if(most>=1.15)return best
   }
   return best
 }
-function visit(add,m,to){
-  const one=road(m.at,to)
-  if(m.at.hides)m.turn=axis(one.first);else add('stand',.7,.3,'look',here(m))
-  go(add,m,one,pace(one),to)
-  if(!to.hides)face(add,m,open(m.turn))
+// The far end is narrow, nobody can step aside there: does the cat stay away from it until the dog is back?
+function alone(m,settings){
+  for(let t=0;t<75;t+=1){const q=cat(m,settings,Math.round((m.now+t)/beat));if(q&&q[0]<690)return false}
+  return true
+}
+// Poses that are left and reached only by another one.
+const by={curl:'down',flat:'down',scratch:'sit',bow:'stand'}
+function hands(add,m){
+  const next=(pose,move,stay,act)=>{add(pose,move,stay,act,here(m));m.pose=pose}
+  const to=pose=>{
+    if(m.pose!==pose&&by[m.pose])next(by[m.pose],by[m.pose]==='down'?1.3:.7,.4,by[m.pose]==='down'?'rest':'look')
+    if(m.pose!==pose&&by[pose]&&m.pose!==by[pose])next(by[pose],1.1,.4,'look')
+  }
+  return {next,to,
+    go(one){to('stand');for(const step of one.steps)add(...step);m.at=one.to;m.turn=one.turn;m.pose='stand';m.done=0},
+    face(turn){if(Math.abs(ways(m.turn,turn))<1)return;to('stand');if(m.pose!=='stand')next('stand',.8,.2,'look');const sweep=ways(m.turn,turn);add('stand',0,.3+Math.abs(sweep)/96,'turn',{at:m.at,from:m.turn,turn:m.turn+sweep});m.turn=turn}}
 }
 function plan(add,dice,hour,m,settings){
-  const some=(a,b)=>a+(b-a)*dice(),next=(pose,move,stay,act)=>add(pose,move,stay,act,here(m)),dark=night(hour)
-  if(!m.at){m.at=outside;m.turn=0}
-  // Where it can go without meeting the cat, and be left alone there for a while.
-  const find=(list,stay)=>list.map(one=>[dice(),one]).sort((a,b)=>a[0]-b[0]).map(one=>one[1]).find(to=>clear(m,settings,to,stay)),day=places.filter(one=>one!==shelter)
+  const some=(a,b)=>a+(b-a)*dice(),dark=night(hour),{next,to,go,face}=hands(add,m)
+  if(!m.at){m.at=exits[0];m.turn=0;m.pose='stand';m.past=[];m.done=0}
   if(m.at.hides){
-    next('stand',0,m.been?some(14,50):some(2,14),'away')
+    next('stand',0,m.been?some(9,58):some(1,14),'away')
     if(!welcome(settings,'shiba',m.time))return
-    const to=find(dark?[shelter]:day,12)
-    if(to){m.been=true;visit(add,m,to)}
+    m.at=exits[dice()<.7?0:1]
+    const one=search(m,settings,dice,dark?[shelter]:places,12,0)
+    if(one){m.been=true;go(one)}
     return
   }
-  const track=(...step)=>{if(m.turn>90){next('stand',.8,.2,'look');face(add,m,rest)}next(...step)}
-  const calm=free(m,settings,()=>m.at,dark?320:70),leave=()=>visit(add,m,find(day,10)||find([outside,shelter],10)||widest(m,settings))
+  const calm=free(m,settings,dark?320:70),leave=()=>go(search(m,settings,dice,places,10,calm)||search(m,settings,dice,[...exits,shelter],10,calm)||widest(m,settings,dice,[...places,...sides,exits[0]],calm))
   // The cat wants to come here: it makes room before.
-  if(calm<14){leave();return}
-  const stay=(a,b)=>Math.min(some(a,b),calm-11)
+  if(calm<18){leave();return}
+  const until=m.now+calm,left=calm-15,stay=(a,b)=>Math.min(some(a,b),left)
   if(m.at===shelter){
     if(!dark){leave();return}
-    next('down',1.4,Math.min(5,calm-11),'rest')
-    if(calm>45){next('curl',1.8,Math.min(some(110,260),calm-27),'sleep');next('down',1.8,3.2,'wake');next('bow',1.2,2.2,'stretch')}
+    const x=dice()
+    next('down',1.4,stay(3,8),'rest')
+    if(calm>90){
+      if(x<.4)to('flat'),next('flat',1.2,some(5,14),'doze'),next('down',1,1.2,'rest')
+      next('curl',1.8,Math.min(some(90,240),until-m.now-34),'sleep');next('down',1.8,3.2,'wake')
+      if(dice()<.6)next('down',.2,3.2,'yawn')
+      next('stand',1.2,.4,'look');dice()<.5?next('bow',1.1,2.2,'stretch'):next('stand',.2,1.9,'shake')
+    }
     if(dice()<.35)leave()
     return
   }
-  if(dark){const to=find([shelter],20);to?visit(add,m,to):next('sit',1,stay(3,8),'look');return}
+  if(dark){const one=search(m,settings,dice,[shelter],20,calm);one?go(one):next('sit',1,stay(3,8),'look');return}
   // At the end of the platform it looks down the track for a while and comes back.
-  if(m.at===end&&m.sat===end){leave();return}
-  if(m.sat===m.at&&!(m.now-m.toured<240)&&clear(m,settings,end,24)&&alone(m,settings)){m.toured=m.now;visit(add,m,end);return}
-  const x=dice()
-  if(m.sat!==m.at){
-    // Whoever arrives has a sniff first, then sits down.
-    m.sat=m.at
-    if(dice()<.6)next('stand',.2,some(2,3.6),'sniff')
-    hour>16.6||m.at===end?track('sit',.9,Math.min(some(7,16),calm-13),'wait'):next('sit',.9,Math.min(some(7,16),calm-13),dice()<.6?'pant':'look')
-  }else if(x<.24)calm>21&&dice()<.7?track('sit',.9,stay(6,16)-1,'wait'):next('sit',.9,stay(4,10),'look')
-  else if(x<.31)next('sit',.6,Math.min(4.2,calm-11),'tilt')
-  else if(x<.38&&calm>19){next('scratch',.7,some(1.8,3.2),'scratch');next('sit',.6,stay(2,5),'look')}
-  else if(x<.54&&calm>29){next('down',1.3,stay(10,26),dice()<.6?'pant':'rest');next('bow',1.1,2.2,'stretch');next('stand',.8,.5,'look')}
-  else leave()
+  if(m.at===end&&m.done>1){leave();return}
+  if(m.at!==end&&m.done&&!(m.now-m.toured<240)&&alone(m,settings)){const one=search(m,settings,dice,[end],24,0);if(one){m.toured=m.now;go(one);return}}
+  const low=m.pose==='down'||m.pose==='sit',warm=hour>9&&hour<17.4,eve=hour>16.6
+  // What it likes to do now: [share, act, seconds that it needs].
+  const list=[[3,'look',4],[warm?2.6:1,'pant',7],[eve||m.at===end?6:2.4,'wait',11],[2.2,'rest',12],[1.3,'doze',16],[m.done?1.3:5,'sniff',4],[low?1:.3,'yawn',4],[m.past[0]==='rest'||m.past[0]==='doze'?3:.4,'shake',4],
+    [m.past[0]==='rest'||m.past[0]==='doze'?2.4:.2,'stretch',5],[.8,'scratch',6],[.7,'tilt',6],[.8,'point',6],[.7,'lick',2],[.35,'bark',4],[.4,'play',7],[m.past.includes('chase')?0:.16,'chase',8],[m.at===end?0:m.done*1.6,'go',0]]
+  const what=choose(dice,list.filter(one=>one[2]<=left),m.past)
+  m.past=[what,...m.past].slice(0,3);m.done++
+  const settled=()=>low?m.pose:dice()<.8?'sit':'down'
+  if(what==='go')leave()
+  else if(what==='look'){const pose=dice()<.25?'stand':settled();next(pose,1,stay(2.5,9),'look')}
+  else if(what==='pant'){const pose=settled();next(pose,1.1,stay(5,16),'pant')}
+  else if(what==='wait'){if(m.turn>45)face(rest);next('sit',1,stay(6,18)-1.4,'wait')}
+  else if(what==='rest')next('down',1.3,stay(9,26)-1.3,'rest')
+  else if(what==='doze'){if(m.pose!=='down')next('down',1.3,some(1,3),'rest');next('flat',1.3,Math.min(some(9,28),left-6),'doze');next('down',1.1,some(.6,1.6),'look')}
+  else if(what==='sniff')to('stand'),next('stand',.8,stay(1.8,3.6),'sniff')
+  else if(what==='yawn')next(settled(),.9,3.1,'yawn')
+  else if(what==='shake'){if(m.pose!=='stand')next('stand',1,.3,'look');next('stand',.2,some(1.6,2),'shake')}
+  else if(what==='stretch'){next('bow',1.1,2.2,'stretch');next('stand',.8,.5,'look')}
+  else if(what==='scratch'){to('scratch');next('scratch',.7,some(1.6,3.2),'scratch');next('sit',.6,some(.6,1.6),'look')}
+  else if(what==='tilt')next('sit',.9,4.2,'tilt')
+  else if(what==='point'){if(m.pose!=='stand')next('stand',1,.2,'look');next('stand',.2,some(2.4,4.4),'point')}
+  else if(what==='lick')next(m.pose==='flat'?'down':m.pose,.3,1.5,'lick')
+  else if(what==='bark'){if(m.pose!=='stand')next('stand',1,.2,'look');next('stand',.2,some(1.5,2),'bark')}
+  else if(what==='play'){if(m.pose!=='stand')next('stand',1,.2,'look');next('bow',.7,some(2.2,3.6),'play');next('stand',.7,some(.3,1),'look')}
+  else if(what==='chase'){
+    if(m.pose!=='stand')next('stand',1,.2,'look')
+    const rounds=dice()<.6?1:2,side=dice()<.5?-1:1
+    add('stand',0,.7+rounds*2.3,'chase',{at:m.at,from:m.turn,turn:m.turn+360*rounds*side})
+    next('stand',.2,some(.6,1.4),'look')
+  }
 }
-const close={time:62,whole:['walk','turn'],plan(add,dice,last,m,settings){
-  m.at=last.data.at;m.turn=axis(last.data.turn)
-  if(!m.at.hides){
-    if(last.pose==='curl')add('down',1.8,1.6,'wake',here(m))
-    // It goes when the cat is out of the way, and steps aside until then.
-    while(!m.at.hides){
-      const late=m.now>m.end-20,round=places.slice(0,2).includes(m.at)?null:places.find((to,i)=>i<2&&clear(m,settings,to,3))
-      if(late||clear(m,settings,outside,0))visit(add,m,outside)
-      // Round the cat that sits before the way out, past the board.
-      else if(round)visit(add,m,round)
-      else if(free(m,settings,()=>m.at,6)<6)visit(add,m,places.find(to=>clear(m,settings,to,4))||widest(m,settings))
-      else add('stand',.6,1.4,'look',here(m))
-    }
+const close={time:78,whole:['walk','turn','shake','yawn','stretch','scratch','tilt','lick','bark','play','chase'],plan(add,dice,last,m,settings){
+  m.at=last.data.at;m.turn=ways(0,axis(last.data.turn));m.pose=last.pose
+  const {next,go}=hands(add,m)
+  // It goes when the cat is out of the way, and steps aside until then.
+  while(!m.at.hides){
+    const calm=free(m,settings,40),left=m.end-m.now-1.2,out=search(m,settings,dice,exits,0,calm,left)
+    if(out)go(out)
+    else if(left<20)go(widest(m,settings,dice,exits,calm,left))
+    else if(calm<8)go(search(m,settings,dice,places,5,calm,left-18)||widest(m,settings,dice,[...places,...sides,exits[0]],calm,left))
+    else next(m.pose==='sit'?'sit':'stand',.8,Math.min(2.4,calm-7),'look')
   }
   add('stand',0,1,'away',here(m))
 }}
@@ -469,69 +569,161 @@ export function shibaAt(time,clock,settings){
   if(step.act==='away')return null
   const {x,y,scale}=where(step,t);return [x,y,scale]
 }
+const q={},trunk=['hip','mid','chest','neck','head']
+// The body at a moment: t seconds after the beginning of a step. Gives where it is.
+export function moment(p,look,step,before,t,time){
+  const {act,move,length,data,start}=step,walks=act==='walk',turns=act==='turn'||act==='chase'
+  travel(p,poses[before.pose],poses[step.pose],move?clamp(t/move):1,late,feet)
+  {
+    // The neck does not grow when the head goes first.
+    const a=p.neck,b=p.head,l=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),k=l>10.4?10.4/l:1
+    for(let i=0;i<3;i++)b[i]=a[i]+(b[i]-a[i])*k
+  }
+  const u=t-move,stay=length-move,on=ease(clamp(Math.min(u/.6,(stay-u)/.6))),add=(key,i,v)=>{p[key][i]+=v},asked=n=>chance(Math.floor(start*24),n,461)
+  between(q,p,p,0)
+  const asleep=act==='sleep'?ease((t-move*.6)/4):before.act==='sleep'?1-ease(t/1.2):0,going=walks||turns?ease(t/.4)*ease((length-t)/.4):0
+  // The tongue is out after a run and in the warm sun.
+  const hot=act==='pant'?on:walks&&data.pace.quick?ease(t/.8)*ease((length-t)/.6):0,breath=Math.sin(time*mix(2.4,17,hot)),deep=mix(mix(.35,.8,asleep),.3,hot)
+  add('mid',3,breath*deep);add('chest',3,breath*deep*.7);add('mid',1,breath*deep*.4);add('head',1,breath*(.1+.16*hot))
+  look.wag=0;look.pant=hot
+  // Eyes and ears.
+  let open=1,tied=false
+  const blink=sometimes(time,3.9,.32,421,.85)
+  if(blink>=0)open=1-hold(blink,0,.1,.16,.32)
+  if(act==='rest')open*=.5+.25*Math.sin(time*.23)
+  if(act==='doze'){const peep=sometimes(u,9,2.4,Math.floor(start),.6);open*=1-ease(t/move*.9)*(1-(peep>=0?.55*hold(peep,0,.4,1.6,2.2):0)*on)}
+  if(act==='wake')open*=ease((u-.1)/1.6)*.85
+  if(act==='stretch'||act==='sleep')open=0
+  if(act==='play')p.eyes[0]=p.eyes[1]=1
+  p.eyes[0]=Math.min(p.eyes[0],1)*open;p.eyes[1]=p.eyes[0]
+  for(const i of [0,1]){
+    const e=sometimes(time+i*2.1,5.3,.8,431+i,.8)
+    if(e>=0)add('ears',i,(i?-1:1)*.8*hold(e,0,.12,.5,.8)*(1-asleep*.4))
+  }
+  if(hot>.02){p.mouth[0]=Math.max(p.mouth[0],hot*(.6+.08*breath));p.mouth[1]=hot;add('ears',2,hot*.18)}
+  const folds={},gaze=(yaw,pitch,roll=0)=>{add('look',0,yaw*on);add('look',1,pitch*on);add('look',2,roll*on)}
+  if(act==='look'||act==='rest'||act==='wake'||act==='pant'){
+    // To one side more than to the other, each time anew.
+    const a=act==='rest'?.4:act==='pant'?.75:1,to=mix(-14,22,asked(1))
+    gaze(glance(time,4.7,441,0)*40*a+to*a,glance(time,4.7,441,1)*8*a,glance(time,4.7,441,2)*5*a)
+    p.eyes[2]=glance(time+.15,4.7,441,0,.2)*.5*on
+    // It is glad when it looks at us.
+    look.wag=Math.max(0,glance(time,4.7,441,0))*on*Math.sin(time*11)*(act==='rest'?.3:.8)
+  }
+  if(act==='wait'){
+    // Down the track, where the trains came from. Now and then it asks us.
+    const ask=sometimes(u,17,4,Math.floor(start),.7),back=ask>=0?hold(ask,0,.5,3,3.8):0
+    gaze(mix(-34-data.turn+rest-p.look[0]+glance(time,8,451,0,.9)*8,34,back),mix(3+glance(time,8,451,1,.9)*3,2,back))
+    look.wag=back*Math.sin(time*11)*.8;add('ears',0,.3*on);add('ears',1,.3*on)
+  }
+  if(act==='tilt'){
+    // What was that? The head goes to one side, then to the other.
+    const a=hold(u,.2,.45,1.6,1.85),b=hold(u,1.7,1.95,stay-.7,stay-.4)
+    gaze(26,4);add('look',2,(a-b)*19);add('ears',0,.6*on);add('ears',1,.6*on)
+  }
+  if(act==='scratch'){
+    // Quick strokes of the hind leg behind the ear, the head leans into them.
+    const s=Math.sin(u*25)*on
+    add('toeN',1,s*1.5);add('toeN',0,-s*1.1);add('heelN',1,s*1.2);add('heelN',0,-s*.9);add('hockN',1,s*.8);add('kneeN',1,s*.3)
+    add('head',1,s*.35);add('look',2,s*1.6);add('ears',0,s*.3)
+  }
+  const nose=act==='sniff'?on:walks&&data.pace.nose?ease(t/.8)*ease((length-t)/.8):0
+  if(nose){
+    const n=Math.floor(time*12)%3
+    add('head',1,-17*nose);add('head',0,4*nose);add('neck',1,-9*nose);add('neck',0,2*nose);add('chest',1,-1.5*nose)
+    add('look',1,(-30+n*1.6)*nose);add('look',0,Math.sin(time*2)*13*nose);look.wag=Math.sin(time*5)*.4*nose
+    tied=!walks
+  }
+  if(act==='stretch'){const y=hold(u,.5,.9,1.4,1.9);p.mouth[0]=.8*y;p.mouth[1]=.6*y;add('look',1,10*y);look.wag=Math.sin(time*9)*.4*on}
+  if(act==='yawn'){
+    const y=hold(u,.25,.95,1.7,2.4),lick=hold(u,2.35,2.5,2.6,2.8)
+    p.mouth[0]=y+.2*lick;p.mouth[1]=.55*y+.6*lick;add('look',1,y*19);add('head',1,y*1.1);add('ears',2,y*.55);p.eyes[0]*=1-hold(u,.2,.7,2,2.8);p.eyes[1]=p.eyes[0]
+  }
+  if(act==='lick'){
+    const l=hold(u,.1,.28,.36,.54)+hold(u,.62,.8,.88,1.06)
+    p.mouth[0]=.24*l;p.mouth[1]=l;add('look',1,4*l);add('head',1,.3*l)
+  }
+  if(act==='doze'){add('head',1,Math.sin(time*1.9)*.18*on);add('look',0,glance(time,8,471,0,1.4)*5*on)}
+  if(act==='shake'){
+    // It begins at the nose, runs through the body and ends in the tail.
+    const wave=d=>{const a=u-d;return a<0?0:Math.sin(a*22)*ease(a/.34)*(1-ease((u-stay+.85-d*1.3)/.4))},low=ease(u/.3)*ease((stay-u)/.4)
+    add('look',2,wave(0)*25);add('head',2,wave(0)*1.5);add('neck',2,wave(.06)*1.7);add('chest',2,wave(.13)*1.7);add('mid',2,wave(.2)*2);add('hip',2,wave(.28)*1.9)
+    for(const i of [0,1])add('ears',i,wave(.05)*(i?-1:1)*1.3);add('ears',2,.45*Math.abs(wave(.05))+.15*low)
+    for(let i=0;i<6;i++)add('tail'+i,2,wave(.28+i*.02)*(1.9+i*.25))
+    for(const [key,v] of [['head',-6],['neck',-3.4],['chest',-1.6],['mid',-1.2],['hip',-1.2]])add(key,1,v*low)
+    add('head',0,2.4*low);add('look',1,-12*low);p.eyes[0]*=1-.8*low;p.eyes[1]=p.eyes[0]
+    for(let i=0;i<6;i++)add('tail'+i,1,-1.2*low)
+    tied=true
+  }
+  if(act==='bark'){
+    // Two or three short jolts, the ears ahead.
+    const count=stay>1.75?3:2
+    let j=0,say=0
+    for(let i=0;i<count;i++){const v=u-.3-i*(.44+.06*asked(i));j+=hold(v,0,.14,.17,.36);say+=hold(v,0,.13,.2,.34)}
+    p.mouth[0]=.72*say;p.mouth[1]=.18*say
+    add('head',0,2.2*j);add('head',1,1.6*j);add('neck',0,1.2*j);add('neck',1,1.2*j);add('chest',0,.9*j);add('chest',1,.9*j);add('hip',1,-.5*j);add('mid',1,.2*j);add('look',1,10*j-2*on)
+    add('look',0,mix(-10,12,asked(7))*on);add('ears',0,.7*on);add('ears',1,-.7*on);look.wag=Math.sin(time*9)*.3*on
+    tied=true
+  }
+  if(act==='point'){
+    // One fore paw in the air: it listens and does not move.
+    const r=hold(u,0,.5,stay-.55,stay)
+    add('pawN',1,8.6*r);add('pawN',0,4.2*r);folds.pawN=.95*r
+    add('chest',2,-.9*r);add('neck',2,-.6*r);add('chest',0,.5*r);add('head',0,1.2*r);add('head',1,.8*r)
+    gaze(mix(-16,14,asked(3))+glance(time,2.6,481,0,.16)*14,3);add('ears',0,.6*on);add('ears',1,-.6*on)
+    tied=true
+  }
+  if(act==='play'){
+    // The chest is down, the rump up: come on! Small bounces of the fore legs.
+    const a=u%1.5,hop=hold(a,.3,.46,.5,.68)*on+hold(a,.68,.84,.88,1.06)*on,side=Math.floor(u/1.5)%2?1:-1
+    add('chest',1,3*hop);add('neck',1,3.8*hop+1.6*on);add('mid',1,1.4*hop);add('head',1,4.4*hop+2.6*on);add('look',1,9*on);add('look',2,side*7*on*(1-hop));add('look',0,10*on)
+    add('pawN',1,1.7*hop);add('pawF',1,1.7*hop)
+    look.wag=Math.sin(time*15)*1.15*on;p.mouth[0]=.5*on;p.mouth[1]=.5*on;add('ears',2,.12*on)
+    tied=true
+  }
+  if(u>0&&u<1.2&&move>.6){const dip=Math.exp(-4.5*u)*Math.sin(9*u);for(const key of trunk)add(key,1,-dip*.9)}
+  if(walks){const w=ease(t/.6)*ease((length-t)/.5)*(1-nose);add('look',0,glance(time,2.9,414,0)*12*w);add('look',1,(glance(time,2.9,414,1)*5-2)*w)}
+  if(tied)brace(p,q,folds)
+  if(!walks&&!turns){handed(p,data.turn,rest);return data.at}
+  // On its way.
+  const s=clamp(t/length),sweep=turns?data.turn-data.from:0,chase=act==='chase',body=s=>mix(s,ease(s),chase?.3:.7)
+  const done=walks?covered(t,data.road.length,data.pace.speed):body(s),here2=walks?data.road.at(done):{...data.at,turn:data.from+sweep*done}
+  const gait=walks?data.pace.gait:chase?steps.trot:steps.walk,rounds=Math.max(1,Math.round(walks?length*data.pace.speed*gait.duty/data.pace.wide:Math.abs(sweep)/(chase?62:36)))
+  const long=period(gait,rounds,length),phase=t/long,handy=chase?()=>mirrorShare(data.from):undefined
+  handed(p,here2.turn,rest,handy?.())
+  const swing=(d,k)=>Math.cos((phase-d)*Math.PI*2*k)*going
+  if(gait===steps.trot){for(const key of trunk)add(key,1,(swing(.04,2)*gait.bounce-1)*(key==='head'?.5:1)*going)}
+  else{
+    add('hip',1,swing(.3,2)*gait.bounce-.5*going);add('chest',1,-swing(.3,2)*gait.bounce-.5*going);add('mid',1,-.4*going);add('head',1,swing(.4,2)*.4)
+    add('hip',2,-swing(.19,1)*.8);add('mid',2,-swing(.3,1)*.5);add('chest',2,-swing(.44,1)*.6);for(let i=0;i<6;i++)add('tail'+i,2,-swing(.19+i*.03,1)*.8)
+  }
+  if(walks){
+    // The head knows the way first.
+    p.look[0]+=ways(here2.turn,data.road.at(Math.min(data.road.length,done+30)).turn)*.7*going
+    look.wag=swing(.25,1)*.35
+  }else{
+    p.look[0]+=chase?0:data.from+sweep*ease(s*1.9)-here2.turn
+    if(chase){
+      // Bent like a bow, the nose after the tail.
+      const c=Math.sign(sweep)*ease(t/.55)*ease((length-t)/.7)
+      for(const [key,v] of [['head',10],['neck',5.4],['chest',1.8],['mid',-.6],['hip',1.6]])add(key,2,v*c)
+      add('head',0,-4*Math.abs(c));add('head',1,-3*Math.abs(c));p.look[0]+=78*c;p.mouth[0]=.45*Math.abs(c)
+      for(let i=0;i<6;i++)add('tail'+i,2,(1.6+i*1.5)*c)
+    }
+  }
+  tread(p,poses.stand,{at:walks?data.road.at:d=>({...data.at,turn:data.from+sweep*d}),gone:walks?t=>covered(t,data.road.length,data.pace.speed):t=>body(clamp(t/length)),length:walks?data.road.length:1,rounds,long,gait,lift:walks?data.pace.lift:3,handy},t,here2)
+  return here2
+}
 export function shiba(){
-  const p={},look={wide:.6,shine:0,wag:0,pant:0},out={x:0,y:0,scale:1,level:platform.top,rate:12,pose:p,look,now:1}
+  const p={},look={wide:.6,shine:0,wag:0,pant:0},out={x:0,y:0,scale:1,level:platform.top,rate:12,pose:p,look,now:1},lively=['walk','turn','chase','scratch','shake','bark','play']
   return {name:'shiba',from:1,box:[-49,-68,54,13],size:3.05,
     at(time,values,settings,clock){
-      const {step,before,time:t}=at(time,clock,settings),{act,move,length,data}=step
+      const {step,before,time:t}=at(time,clock,settings),{act}=step
       if(act==='away')return null
-      travel(p,poses[before.pose],poses[step.pose],move?clamp(t/move):1,late,feet)
-      const u=t-move,stay=length-move,on=ease(clamp(Math.min(u/.6,(stay-u)/.6))),add=(key,i,v)=>{p[key][i]+=v}
-      const asleep=act==='sleep'?ease((t-move*.6)/4):before.act==='sleep'?1-ease(t/1.2):0
-      // The tongue is out after a run and in the warm sun.
-      const hot=act==='pant'?on:act==='walk'&&data.pace===run?ease(t/.8):0,beat=Math.sin(time*mix(2.4,17,hot)),deep=mix(mix(.35,.8,asleep),.3,hot)
-      add('mid',3,beat*deep);add('chest',3,beat*deep*.7);add('mid',1,beat*deep*.4);add('head',1,beat*(.1+.16*hot))
-      look.wag=0;look.pant=hot
-      // Eyes and ears.
-      let open=1
-      const blink=sometimes(time,3.9,.32,421,.85)
-      if(blink>=0)open=1-hold(blink,0,.1,.16,.32)
-      if(act==='rest')open*=.5+.25*Math.sin(time*.23)
-      if(act==='wake')open*=ease((u-.1)/1.6)*.85
-      if(act==='stretch'||act==='sleep')open=0
-      p.eyes[0]=Math.min(p.eyes[0],1)*open;p.eyes[1]=p.eyes[0]
-      for(const i of [0,1]){
-        const e=sometimes(time+i*2.1,5.3,.8,431+i,.8)
-        if(e>=0)add('ears',i,(i?-1:1)*.8*hold(e,0,.12,.5,.8)*(1-asleep*.4))
-      }
-      if(hot>.02){p.mouth[0]=Math.max(p.mouth[0],hot*(.6+.08*beat));p.mouth[1]=hot;add('ears',2,hot*.18)}
-      const gaze=(yaw,pitch,roll=0)=>{add('look',0,yaw*on);add('look',1,pitch*on);add('look',2,roll*on)}
-      if(act==='look'||act==='rest'||act==='wake'||act==='pant'){
-        const a=act==='rest'?.4:act==='pant'?.75:1
-        gaze(glance(time,4.7,441,0)*42*a+10*a,glance(time,4.7,441,1)*8*a,glance(time,4.7,441,2)*5*a)
-        p.eyes[2]=glance(time+.15,4.7,441,0,.2)*.5*on
-        // It is glad when it looks at us.
-        look.wag=Math.max(0,glance(time,4.7,441,0))*on*Math.sin(time*11)*(act==='rest'?.3:.8)
-      }
-      if(act==='wait'){
-        // Down the track, where the trains came from. Now and then it asks us.
-        const ask=sometimes(u,17,4,Math.floor(step.start),.7),back=ask>=0?hold(ask,0,.5,3,3.8):0
-        gaze(mix(-34-p.look[0]+glance(time,8,451,0,.9)*8,34,back),mix(3+glance(time,8,451,1,.9)*3,2,back))
-        look.wag=back*Math.sin(time*11)*.8;add('ears',0,.3*on);add('ears',1,.3*on)
-      }
-      if(act==='tilt'){
-        // What was that? The head goes to one side, then to the other.
-        const a=hold(u,.2,.45,1.6,1.85),b=hold(u,1.7,1.95,stay-.7,stay-.4)
-        gaze(26,4);add('look',2,(a-b)*19);add('ears',0,.6*on);add('ears',1,.6*on)
-      }
-      if(act==='scratch'){
-        // Quick strokes of the hind leg behind the ear, the head leans into them.
-        const s=Math.sin(u*31)*on
-        add('toeN',1,s*1.5);add('toeN',0,-s*1.1);add('heelN',1,s*1.2);add('heelN',0,-s*.9);add('hockN',1,s*.8);add('kneeN',1,s*.3)
-        add('head',1,s*.35);add('look',2,s*1.6);add('ears',0,s*.3)
-      }
-      if(act==='sniff'){
-        const n=Math.floor(time*12)%3
-        add('head',1,-17*on);add('head',0,4*on);add('neck',1,-9*on);add('neck',0,2*on);add('chest',1,-1.5*on)
-        add('look',1,(-30+n*1.6)*on);add('look',0,Math.sin(u*2)*13*on);look.wag=Math.sin(time*5)*.4*on
-      }
-      if(act==='stretch'){const y=hold(u,.5,.9,1.4,1.9);p.mouth[0]=.8*y;p.mouth[1]=.6*y;add('look',1,10*y);add('pawN',0,1.4*on);add('pawF',0,on);look.wag=Math.sin(time*9)*.4*on}
-      if(u>0&&u<1.2&&move>.6){const dip=Math.exp(-4.5*u)*Math.sin(9*u);for(const key of ['hip','mid','chest','neck','head'])add(key,1,-dip*.9)}
+      const {x,y,scale}=moment(p,look,step,before,t,time)
+      out.x=x;out.y=y;out.scale=scale;out.act=act
       look.wide=mix(1,.6,values.sunUp);look.shine=1-ease(values.sunUp*3)
-      if(act==='walk'){add('look',0,glance(time,2.9,414,0)*9);add('look',1,glance(time,2.9,414,1)*5-2)}
-      const steps=carry(p,out,step,t,rest,3)
-      if(steps)look.wag=Math.sin(steps.phase*Math.PI*2)*.35*steps.going
-      out.rate=act==='walk'||act==='turn'||act==='scratch'?24:asleep>.95?6:12
+      out.rate=lively.includes(act)||t<step.move?24:act==='sleep'&&t>step.move+4?6:12
       out.now=shade(out,values)
       return out
     },

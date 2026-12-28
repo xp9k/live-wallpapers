@@ -1,4 +1,5 @@
 import {ball,eye,hull,joint} from './round.js'
+import {sample} from './brush.js'
 
 // The tree sparrow of the villages: chestnut cap, white cheek with a black spot, black bib. One round
 // model in centimetres, the feet at 0,0, drawn for the 16 axes: nine views, the other seven are mirrored.
@@ -7,7 +8,10 @@ const cloak={middle:[-.5,.15],front:4.1,back:6.4,high:2.9,wide:2.76,slim:[.12,.2
 const skull={front:2.06,back:2.15,high:2.08,wide:2.14}
 const sides=[-1,1]
 
-function model(turn,{x=-.3,y=4.5,pitch=24,hx=1.9,hy=3.5,ha=0,yaw=0,tail=-14,puff=1,step=[-.15,.55],air=0,lift=0,blink=0}={}){
+// open: for the right and the left wing [how far it is spread, degrees up, degrees to the back, degrees that it
+// rolls: its upper side looks outwards], else it is folded.
+// leg: where the right foot is, when it does not stand. dust: which grains fly about.
+function model(turn,{x=-.3,y=4.5,pitch=24,hx=1.9,hy=3.5,ha=0,yaw=0,tail=-14,puff=1,step=[-.15,.55],air=0,lift=0,blink=0,open=[],leg=null,dust=0}={}){
   const e=eye(turn),{see}=e,body=joint([x,y,0],pitch),neck=joint([x+hx,y+hy,0],ha,yaw,puff)
   const trunk=ball(torso,body,e),coat=ball(cloak,body,e),head=ball(skull,neck,e)
   // How far the face looks at the viewer: there the eyes and the spots on the cheeks sit closer to the beak.
@@ -28,9 +32,16 @@ function model(turn,{x=-.3,y=4.5,pitch=24,hx=1.9,hy=3.5,ha=0,yaw=0,tail=-14,puff
       for(const w of [-.45,.35])b.limb([[see(root.at([begin,lit>0?.7:-.7,w])),see(root.at([-6,lit>0?.3:-.3,w*1.4]))]],.15,'#513a2b',0)
     })
   }
+  // The leg that is stretched back or scratches the head.
+  function drawLeg(b){
+    const hip=[x+.75,y-1.8,1.1],l=Math.hypot(...hip.map((v,i)=>leg[i]-v))||1,high=leg[1]>4,knee=hip.map((v,i)=>(v+leg[i])/2+(high?[1.5,-.9,.9]:[-.3,-.5,.3])[i]),way=leg.map((v,i)=>(v-knee[i])/l*1.6)
+    b.limb([[see(hip),see(knee),see(leg)]],.3,'#c08a68',.5)
+    for(const r of high?[-.4,0,.4]:[-.14,.14])b.limb([[see(leg),see(leg.map((v,i)=>v+way[i]+[0,0,r][i]))]],.22,'#c08a68',.5)
+  }
   function drawLegs(b){
     const list=sides.map(side=>({side,foot:step[side>0?0:1]})).sort((p,q)=>e.near[2]*(p.side-q.side))
     for(const {side,foot} of list){
+      if(leg&&side>0)continue
       const to=[foot-air*.6,air+.1,side*.75],p=(f,u,r)=>see([to[0]+f,to[1]+u,to[2]+r])
       b.limb([[see([x+.55+side*.2,y-2,side*.95]),p(-.45-air*.3,1.05,side*.1),p(0,.05,0)]],.3,'#c08a68',.5)
       const down=-.25*air
@@ -63,6 +74,28 @@ function model(turn,{x=-.3,y=4.5,pitch=24,hx=1.9,hy=3.5,ha=0,yaw=0,tail=-14,puff
       for(const text of ['-2.6,-.9 -4.6,-1.2 -7.6,-2','-2.8,-1.6 -5,-1.75 -7.4,-2.1']){const line=coat.line(wing(text),side);if(line)b.limb([line],.2,'#463023',0)}
       b.shade(patch('.4,-1 -2,-1.7 -5,-1.7 -8.2,-2 -4,-3.4 -.4,-2.6',.4),.35)
     })
+  }
+  // An open wing: flat, from the shoulder outwards. Places on it: along the wing, across it to the back.
+  const spread=sides.map(side=>{
+    const how=open[side>0?0:1]
+    if(!how)return null
+    const [wide,up,back,roll=0]=how,rad=Math.PI/180,cr=Math.cos(roll*rad),sr=Math.sin(roll*rad),cu=Math.cos(up*rad),su=Math.sin(up*rad),cb=Math.cos(back*rad),sb=Math.sin(back*rad)
+    const root=body.at([1.3,1.1,side*1.8]),far=body.turn([-sb*cu,su,side*cb*cu]),flat=body.turn([-cb,0,-side*sb]),high=body.turn([sb*su,cu,-side*cb*su]),across=flat.map((v,i)=>v*cr+high[i]*sr),deep=v=>v[0]*e.near[0]+v[1]*e.near[1]+v[2]*e.near[2]
+    return {side,top:deep(high)*cr-deep(flat)*sr>0,before:deep(root.map((v,i)=>v+far[i]*3.6*wide+across[i]*1.4))>deep([x,y,0])+.3,
+      at:text=>[sample(text).map(([a,c])=>see(root.map((v,i)=>v+far[i]*a*wide+across[i]*c)))],
+      line:text=>[sample(text,false).map(([a,c])=>see(root.map((v,i)=>v+far[i]*a*wide+across[i]*c)))]}
+  }).filter(Boolean)
+  function drawOpen(b,{top,at,line}){
+    b.form(at('-.4,-.6! 2.4,-1.5 4.4,-1.3 6.6,.2 8.2,2.2! 7.1,2.1! 7.3,3.2! 6,2.9! 5.9,4! 4.7,3.4! 4.3,4.3! 3,3.8 1.4,4.1 -.4,3.4!'),top?'#7d5538':'#d9c9ae',()=>{
+      if(top){
+        b.dab(at('-.6,-1.2 2.4,-1.8 4.7,-1.6 4.5,-.2 2,.2 -.6,.3'),'#a5683f')
+        b.dab(at('-.4,.5 2,.4 4.2,-.1 4.3,.3 2,.85 -.4,.95'),'#fbf3e0')
+      }else b.dab(at('-.6,1.9 2.4,2 5,1.5 8.4,2.6 6,4.6 -.6,4.6'),'#b29b7d')
+      for(const text of ['4.5,.1 6.2,1.2 7.1,2.1','4.2,.4 5.4,1.8 6,2.9','3.4,.8 4.3,2.2 4.7,3.4','2.4,1 3,2.4 3.1,3.8','1.2,1.1 1.5,2.4 1.5,4'])b.limb(line(text),.18,top?'#463023':'#a38c6e',0)
+    })
+  }
+  function drawDust(b){
+    for(let i=0;i<7;i++){const a=i*2.4+dust*1.7,r=3.4+(i*7+dust*3)%4*.75;b.dot(Math.cos(a)*r,.3+Math.abs(Math.sin(a*1.3+dust))*(2.2-i*.12),.2+(i*5+dust)%3*.09,'#d9c7a2')}
   }
   function drawBeak(b){
     const root=Array.from({length:8},(_,i)=>see(neck.at([1.55,-.14+.5*Math.sin(i*Math.PI/4),.5*Math.cos(i*Math.PI/4)]))),tip=see(neck.at([3.2,-.22,0]))
@@ -100,15 +133,20 @@ function model(turn,{x=-.3,y=4.5,pitch=24,hx=1.9,hy=3.5,ha=0,yaw=0,tail=-14,puff
     const behind=headAt<torsoAt-.9,over=e.near[0]<-.5
     if(!over)drawTail(b,.3)
     drawLegs(b)
+    if(leg&&leg[1]<4)drawLeg(b)
+    for(const one of spread)if(!one.before)drawOpen(b,one)
     if(behind){drawBeak(b);drawHead(b)}
     drawBody(b)
     if(over)drawTail(b,-1)
-    for(const side of sides)drawWing(b,side)
+    for(const side of sides)if(!open[side>0?0:1])drawWing(b,side)
+    for(const one of spread)if(one.before)drawOpen(b,one)
     if(!behind){
       if(facing<.25)drawBeak(b)
       drawHead(b)
       if(facing>=.25)drawBeak(b)
     }
+    if(leg&&leg[1]>4)drawLeg(b)
+    if(dust)drawDust(b)
   }
 }
 export const poses={
@@ -117,8 +155,24 @@ export const poses={
   lean:{pitch:4,y:4.2,x:-.8,hx:4,hy:1.1,ha:-24,tail:0},peck:{pitch:-22,y:4.2,x:-1.2,hx:4.1,hy:-1,ha:-52,tail:8},
   crouch:{pitch:16,y:3.4,x:-.4,hx:2.6,hy:2.8,tail:-2,step:[-.4,.35]},hop:{pitch:26,y:5.2,x:.2,hx:2.4,hy:3.2,tail:-8,air:1.3,step:[-.4,.1]},
   preen:{pitch:30,hx:1.1,hy:2.7,ha:-46,yaw:118,tail:-18},nibble:{pitch:30,hx:.8,hy:2.6,ha:-58,yaw:138,tail:-18,lift:-16},
-  ball:{pitch:20,y:4.2,hx:1.5,hy:3,puff:1.12,blink:1},flick:{pitch:26,lift:-24,tail:-26}
+  ball:{pitch:20,y:4.2,hx:1.5,hy:3,puff:1.12,blink:1},flick:{pitch:26,lift:-24,tail:-26},
+  // It opens the wings against another one.
+  dare:{pitch:6,y:4.2,x:-.7,hx:3.7,hy:1.7,ha:-2,tail:24,open:[[.62,40,26],[.62,40,26]]},
+  // One wing and the leg of the same side go to the back, first half of the way; then both wings go up.
+  half:{pitch:16,y:4.4,hx:2.6,hy:2.9,tail:-10,step:[0,.35],open:[[.55,-16,70,58]],leg:[-3.2,1.2,1.5]},
+  stretch:{pitch:10,y:4.5,x:.1,hx:3.1,hy:2.5,ha:4,tail:-6,step:[0,.35],open:[[.95,-26,68,58]],leg:[-5.4,1.6,1.7]},
+  raise:{pitch:0,y:4.1,x:-.5,hx:3.7,hy:1.7,ha:-2,tail:4,open:[[.5,64,58],[.5,64,58]]},
+  // A foot at the cheek, two drawings that take turns.
+  scratch:{pitch:30,x:-.5,hx:2.4,hy:2.6,ha:-26,yaw:26,tail:-20,step:[0,.3],leg:[3.3,5.5,2.3],blink:1},
+  claw:{pitch:30,x:-.5,hx:2.4,hy:2.7,ha:-24,yaw:22,tail:-20,step:[0,.3],leg:[2.8,4.8,2.6],blink:1},
+  // The beak is drawn over the ground, one side and the other.
+  wipe:{pitch:-10,y:4.2,x:-1,hx:4,hy:-.1,ha:-38,yaw:52,tail:4},rub:{pitch:-10,y:4.2,x:-1,hx:4,hy:-.1,ha:-38,yaw:-52,tail:4},
+  // In the dust: flat on the belly, the wings throw it over the back.
+  bath:{pitch:8,y:2.9,x:-.3,hx:2.5,hy:2.4,ha:4,puff:1.06,tail:-2,step:[.6,.9],open:[[.44,6,60],[.44,6,60]],dust:1},
+  splash:{pitch:12,y:3.1,x:-.3,hx:2.3,hy:2.7,ha:10,yaw:-24,puff:1.06,tail:-8,step:[.6,.9],open:[[.5,48,54],[.5,48,54]],dust:2}
 }
+// These are drawn from the side only, up to so many steps away from it: who does it turns there first.
+export const only={half:2,stretch:2,raise:2,scratch:2,claw:2,wipe:2,rub:2,bath:2,splash:2}
 export const sparrow=(pose,turn)=>model(turn,poses[pose])
 // A drawing is laid down four times (contour, colours, light): the forms are found once and kept, with the
 // box around them in centimetres.
@@ -130,7 +184,7 @@ function keep(draw){
     return {
       form(path,colour,inside,edge){const own=[],outer=list;round(path.flat(),.2);list=own;inside?.();list=outer;add('form',path,colour,own,edge)},
       limb(path,wide,colour,edge){if(edge)round(path.flat(),wide/2+.2);add('limb',path,wide,colour,edge)},
-      dab(...a){add('dab',...a)},dot(...a){add('dot',...a)},shade(...a){add('shade',...a)}
+      dab(...a){add('dab',...a)},dot(...a){round([a],a[2]+.1);add('dot',...a)},shade(...a){add('shade',...a)}
     }
   }
   const play=(b,list)=>{for(const [name,...a] of list)if(name==='form')b.form(a[0],a[1],()=>play(b,a[2]),a[3]);else b[name](...a)}
@@ -138,7 +192,10 @@ function keep(draw){
   draw(record(all))
   return {box,draw:b=>play(b,all)}
 }
-const views=[-4,-3,-2,-1,0,1,2,3,4]
-export const sparrows=()=>Object.keys(poses).flatMap(pose=>views.map(view=>({name:pose+view,k:6.4,width:.15,ink:'#4a3428',...keep(sparrow(pose,view*22.5))})))
+const views=[-4,-3,-2,-1,0,1,2,3,4],most=pose=>only[pose]??4
+export const sparrows=()=>Object.keys(poses).flatMap(pose=>views.filter(view=>Math.abs(view)<=most(pose)).map(view=>({name:pose+view,k:6.4,width:.15,ink:'#4a3428',...keep(sparrow(pose,view*22.5))})))
 // The drawing of a pose for every axis (axes.js), and whether it is turned over.
-export const looks=Object.fromEntries(Object.keys(poses).map(pose=>[pose,Array.from({length:16},(_,axis)=>axis>3&&axis<13?{name:pose+(8-axis),flip:1}:{name:pose+(axis>12?axis-16:axis),flip:-1})]))
+export const looks=Object.fromEntries(Object.keys(poses).map(pose=>[pose,Array.from({length:16},(_,axis)=>{
+  const right=axis>3&&axis<13,view=right?8-axis:axis>12?axis-16:axis,end=most(pose)
+  return {name:pose+Math.max(-end,Math.min(end,view)),flip:right?1:-1}
+})]))

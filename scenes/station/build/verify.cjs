@@ -5,16 +5,74 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {defaults, choices} = require('../src/modules/settings.js');
+const {cat} = require('../src/modules/animals/cat.js');
+const {watch, meetings, owlFaults, joints, light, allowed} = require('./motion.cjs');
 
 const id = 'org.xp9k.station', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'light Double 1', 'clouds String some', 'animals String some', 'fireflies Double 60',
   'quality String ultra', 'fps Double 30', 'timeMode String auto', 'hour Double 14', 'paused Bool false', 'autoPause Bool true'];
 
+// Every walk and every turn of the cat on the platform, and every crossing between the limb and the roof, for some hours of
+// its life. Lengths in centimetres of the cat on the ground, in pixels of the painting on the limb.
+function checkCat() {
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const feet = ['pawN', 'pawF', 'toeN', 'toeF'];
+  for (const hour of [12, 17.6, 22]) {
+    const animal = cat();
+    let ground = null, branch = null, steps = 0, crossings = 0;
+    for (let frame = 0; frame < 1200 * 24; frame++) {
+      const state = animal.at(frame / 24, light(hour), {animals: 'many'}, () => hour), where = `at ${hour}:00, frame ${frame}`;
+      const goes = state && (state.act === 'walk' || state.act === 'turn');
+      if (goes && !state.high) {
+        const {pose, scale} = state, now = joints(state);
+        assert.ok(Math.min(pose.toeN[1], pose.toeF[1]) <= 1.701, 'Both hind paws of the cat lifted ' + where);
+        for (const side of ['N', 'F']) {
+          assert.ok(Math.abs(distance(pose['knee' + side], pose['hock' + side]) - 7.8) < .01, 'Cat shin stretched ' + where);
+          assert.ok(Math.abs(distance(pose['hock' + side], pose['heel' + side]) - 4.4) < .01, 'Cat hock stretched ' + where);
+          const key = 'toe' + side, last = ground?.[key];
+          if (last && Math.max(last.high, now[key].high) <= 1.701) assert.ok(Math.hypot(now[key].x - last.x, now[key].y - last.y) / scale < .2, `Cat paw ${side} slid ${where}`);
+        }
+        ground = now;
+        steps++;
+      } else ground = null;
+      if (goes && state.high && state.x >= 1050 && state.x <= 1160) {
+        // Measured in the picture, after the whole drawing has tilted.
+        const now = {points: joints(state), lean: state.lean};
+        if (branch) {
+          const shift = key => Math.hypot(now.points[key].x - branch.points[key].x, now.points[key].y - branch.points[key].y);
+          const planted = feet.filter(key => shift(key) < .01);
+          assert.ok(planted.length >= 2, 'Cat lost footing ' + where);
+          for (const key of planted) assert.ok(now.points[key].x <= 1085 || now.points[key].x >= 1095, 'Cat stood in the gap between roof and limb ' + where);
+          assert.ok(shift('head') < 2.1 && shift('tail5') < 3.3, 'Cat head or tail jumped ' + where);
+          assert.ok(Math.max(shift('elbowN'), shift('elbowF')) < 6, 'Cat elbow jumped ' + where);
+          assert.ok(Math.abs(now.lean - branch.lean) < 2.2, 'Cat tilted abruptly ' + where);
+        } else crossings++;
+        branch = now;
+      } else branch = null;
+    }
+    assert.ok(steps > 1000 && crossings >= 2, `The cat hardly moved at ${hour}:00: ${steps} pictures, ${crossings} crossings`);
+  }
+}
+// All animals, picture by picture: see motion.cjs.
+function checkMotion() {
+  const faults = new Map(), acts = watch({hours: [8, 12, 18.4, 22], seconds: 900}, (kind, value, name, act, where) => {
+    if (value <= allowed(kind, name, act)) return;
+    const key = `${kind} of ${name}, ${act}`;
+    if (!(faults.get(key)?.value >= value)) faults.set(key, {value, where});
+  });
+  assert.deepEqual([...faults].map(([key, {value, where}]) => `${key}: ${value.toFixed(2)} at ${where}`), [], 'Movements of the animals');
+  assert.deepEqual(meetings({hours: [8, 12, 18.4, 22], seconds: 900}).slice(0, 8), [], 'Animals in one another');
+  assert.deepEqual(owlFaults({hours: [19.2, 22], seconds: 3600}).slice(0, 8), [], 'The owl');
+  return Object.values(acts).reduce((sum, list) => sum + Object.keys(list).length, 0);
+}
+
 async function check({browser, url, out, json}) {
+  checkCat();
+  const acts = checkMotion();
   const menu = json('LivelyProperties.json');
   assert.deepEqual(Object.keys(menu), ['timeMode', 'hours', 'minutes', 'clouds', 'animals', 'fireflies', 'wind', 'light', 'quality', 'fps', 'paused']);
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
-  const errors = [], requests = [], done = [], faults = [];
+  const errors = [], requests = [], done = ['movements of the animals in ' + acts + ' acts'], faults = [];
   // Faults of the picture itself are gathered: one run tells all of them.
   const expect = (good, text) => { if (!good) faults.push(text); };
   const watch = target => {

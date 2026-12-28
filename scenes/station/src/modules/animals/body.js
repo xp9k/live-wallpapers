@@ -32,6 +32,8 @@ export function between(out,a,b,share){
   }
   return out
 }
+// How far a heading looks to the side and towards us: exact at right angles, so that 180 is the same as -180.
+export const aspect=heading=>[Math.cos,Math.sin].map(f=>Math.round(f(heading*Math.PI/180)*1e6)/1e6)
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const mix=(a,b,t)=>a+(b-a)*t
 export const ease=t=>{t=clamp(t);return t*t*(3-2*t)}
@@ -48,6 +50,22 @@ export function chance(a,b=0,c=0){
 export function sometimes(time,every,length,seed,often=1){
   const n=Math.floor(time/every),at=chance(n,seed,1)*(every-length),t=time-n*every-at
   return t>=0&&t<length&&chance(n,seed,2)<often?t:-1
+}
+
+// One of [share, what] by lot. "past": what was done before, the latest first; that comes seldom again, the last one never.
+export function choose(dice,list,past=[]){
+  const shares=list.map(([share,what])=>share*([0,.25,.6][past.indexOf(what)]??1)),sum=shares.reduce((a,b)=>a+b,0)
+  let x=dice()*sum
+  for(let i=0;i<list.length;i++){x-=shares[i];if(x<0)return list[i][1]}
+  return list[0][1]
+}
+// The joint of a leg between a and c, whose bones are "one" and "two" long: it bends towards "to", a direction.
+// Points and directions are [forward, up, side]. Where the leg is too short it is straight and ends before c.
+export function bend(a,c,one,two,to){
+  const x=c[0]-a[0],y=c[1]-a[1],z=c[2]-a[2],l=Math.hypot(x,y,z)||1e-6,u=[x/l,y/l,z/l],far=clamp(l,Math.abs(one-two)+.01,one+two-.01)
+  const along=(far*far+one*one-two*two)/(2*far),out=Math.sqrt(Math.max(0,one*one-along*along)),d=to[0]*u[0]+to[1]*u[1]+to[2]*u[2]
+  const v=to.map((t,i)=>t-u[i]*d),m=Math.hypot(...v)||1
+  return [0,1,2].map(i=>a[i]+u[i]*along+v[i]/m*out)
 }
 
 // A body that climbs: forward and up as unit vectors on the picture, x to the right, y up, z to the viewer.

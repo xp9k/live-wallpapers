@@ -71,7 +71,8 @@ export function steer(o,dx,dy,near,tilt){
 // body: {trunk, tail, arm, hand, reach: length of the arm, root: [aside, ahead], both: true if the wing
 // looks the same from below, dull: light on the side of a wing that is turned away, .5}. tilt: how far the eye looks up (+) or down (-). arm, hand: angles of the
 // wing pieces above the level of the back. sweep: how far they are laid back. lamp: unit vector.
-export function fly(troupe,body,x,y,scale,heading,lift,tilt,{arm=0,hand=arm,sweep=0,back=0,now=1,far=0,cover=1,lamp,trunk=body.trunk,wingless=false}){
+// solid: cover of the trunk and the tail; trunk null: wings alone.
+export function fly(troupe,body,x,y,scale,heading,lift,tilt,{arm=0,hand=arm,sweep=0,back=0,now=1,far=0,cover=1,lamp,trunk=body.trunk,wingless=false,solid=cover}){
   c=Math.cos(tilt);s=Math.sin(tilt)
   norm(Object.assign(way,heading))
   norm(cross(way,lift,side))
@@ -97,11 +98,11 @@ export function fly(troupe,body,x,y,scale,heading,lift,tilt,{arm=0,hand=arm,swee
   if(!wingless)wing(first)
   if(body.tail){
     const wag=body.wag||0,bx=x-k*way.x*wag,by=y+k*up(way)*wag
-    troupe.put(body.tail,bx,by,k*side.x,-k*up(side),k*way.x,-k*up(way),now*.7,far,cover)
+    troupe.put(body.tail,bx,by,k*side.x,-k*up(side),k*way.x,-k*up(way),now*.7,far,solid)
   }
   // The body is round: its long axis follows the way, the short one stays as wide as it is.
   const dx=way.x,dy=-up(way),l=Math.max(.02,Math.hypot(dx,dy)),long=Math.max(l,body.least||.45)
   const ax=dx/l,ay=dy/l,flip=ax<0?-1:1
-  troupe.put(trunk,x,y,k*ax*long,k*ay*long,k*ay*flip,-k*ax*flip,now,far,cover)
+  if(trunk)troupe.put(trunk,x,y,k*ax*long,k*ay*long,k*ay*flip,-k*ax*flip,now,far,solid)
   if(!wingless)wing(-first)
 }

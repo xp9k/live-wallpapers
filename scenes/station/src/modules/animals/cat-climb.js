@@ -72,6 +72,26 @@ export function limbRoad(road){
   return {...road,at,grip}
 }
 
+// On the roof every paw stays where it came down: the place that a body standing there would give it. The
+// roof bends under the cat, so the way of a paw is counted on the picture and turned back into the lean of the body.
+export function roofRoad(road){
+  const view=facing(road.first),sign=road.first===0?1:-1
+  function grip(p,side,front,here,from,to,s,high){
+    const paw=p[(front?'paw':'toe')+side],[u,v]=view(...paw)
+    const print=({x,y,scale,lean})=>{const c=Math.cos(lean*rad),n=Math.sin(lean*rad);return [x+(u*c-v*n)*scale,y+(u*n+v*c)*scale]}
+    const a=print(from),b=print(to),t=ease(s),c=Math.cos(here.lean*rad),n=Math.sin(here.lean*rad)
+    const x=(mix(a[0],b[0],t)-here.x)/here.scale,y=(mix(a[1],b[1],t)-here.y)/here.scale-high*up
+    // Over a hollow of the roof the way through the air is high enough by itself.
+    const f=-sign*(x*c+y*n-u),raw=(v-y*c+x*n)/up,rise=raw-Math.max(0,raw-2.2)*.7*Math.sin(s*Math.PI)
+    paw[0]+=f;paw[1]+=rise
+    if(front){
+      const wrist=p['wrist'+side],elbow=p['elbow'+side]
+      wrist[0]+=f*.82+high*.5;wrist[1]+=rise+high*.15;elbow[0]+=f*.3+high*.35;elbow[1]+=rise*.45;p['shoulder'+side][0]+=f*.1
+    }
+  }
+  return {...road,grip}
+}
+
 // The shoulder blade slides along the ribs when reaching below the crest.
 function reach(p,side,weight){
   const a=p['shoulder'+side],b=p['elbow'+side],w=p['wrist'+side]

@@ -149,6 +149,24 @@ export function easel(){
       g.restore();m.restore()
     }}
 }
+// WHAT LIES BEFORE WHAT, and which marks show, is decided for the nearest of the 16 headings: "as", in degrees.
+// Half way between two of them the picture of the one melts into that of the other: the body is the same in both,
+// so no leg, mark or tail changes its place at once while an animal turns. Who rests a few degrees beside a heading
+// is drawn once.
+export function melting(b,turn,draw){
+  const at=turn/22.5,one=Math.floor(at),share=Math.max(0,Math.min(1,(at-one-.5)/.28+.5)),as=i=>i*22.5
+  if(share===0||share===1)return draw(as(one+share),b)
+  const next=b.next??=easel()
+  next.open(b.colours.width,b.colours.height,b.scale,0,0)
+  next.g.setTransform(b.g.getTransform());next.m.setTransform(b.m.getTransform())
+  draw(as(one),b);draw(as(one+1),next)
+  for(const [c,from] of [[b.g,next.colours],[b.m,next.lights]]){
+    c.save();c.setTransform(1,0,0,1,0,0)
+    c.globalCompositeOperation='destination-out';c.globalAlpha=share;c.fillRect(0,0,from.width,from.height)
+    c.globalCompositeOperation='lighter';c.drawImage(from,0,0)
+    c.restore()
+  }
+}
 // Shares of the lamp.
 export const lit='#ff0000',shaded='#5c0000',deep='#380000',line='#700000'
 

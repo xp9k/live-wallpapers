@@ -1,10 +1,10 @@
-import {leaning,painter,under,curve,closed,blob,stroke,oval,lit,shaded,deep,line} from './ink.js'
-import {facing,skull,chain,clamp,mix,ease,hold,sometimes,chance} from './body.js'
+import {leaning,melting,painter,under,curve,closed,blob,stroke,oval,lit,shaded,deep,line} from './ink.js'
+import {facing,aspect,skull,chain,clamp,mix,ease,hold,sometimes,chance,choose} from './body.js'
 import {pelt} from './fur.js'
 import {life,travel,glance} from './life.js'
-import {way,ledge,place,here,face,go,open,where,carry,axis,toward,shade,hedge,mirrorShare} from './way.js'
+import {way,ledge,place,here,face,go,open,where,carry,axis,step,toward,shade,hedge,mirrorShare} from './way.js'
 import {behind} from './tree.js'
-import {limbRoad,balance,branchShadow} from './cat-climb.js'
+import {limbRoad,roofRoad,balance,branchShadow} from './cat-climb.js'
 import {platform} from '../layout.js'
 
 // The cat of the station: a calico with a short face and a long memory for warm stones.
@@ -56,14 +56,63 @@ const bow={...stand,
 const wash={...sit,
   shoulderN:[4,19,3.6,4.6],elbowN:[9.5,13.5,5.4,2.8],wristN:[14,18.5,4,2],pawN:[13.8,23.4,2.6,2.2],
   head:[10.5,30.5,1,1],look:[42,-26,8],eyes:[0,0,0,0]}
-const moon={...sit,turn:[14],look:[14,24,0],head:[7,35.4,0,1]}
-export const poses={stand,sit,loaf,curl,bow,wash,moon}
+const moon={...sit,turn:[15],look:[14,24,0],head:[7,35.4,0,1]}
+// The hind leg behind the ear, the head leans down to it.
+const scratch={...sit,
+  hip:[-7.6,8.6,-1.2,8.5],mid:[-5,15.2,-1.6,7.8],chest:[1.4,20.8,-1.6,6.9],neck:[4.8,26.8,-.4,4.8],
+  thighN:[-3,9.6,5.4,6.2],kneeN:[3.8,13.2,8.6,3.3],hockN:[0,20,9.6,1.9],heelN:[2.6,24.4,9.2,1.7],toeN:[5.4,27.2,8.2,2],
+  head:[9.2,31.4,1.4,1],look:[46,-12,24],eyes:[.1,.3,0,0],ears:[-.6,0,.35]}
+// It licks its flank: the head comes round to the side.
+const groom={...sit,
+  mid:[-5,15.4,.6,7.8],chest:[1.2,20.8,1,6.9],neck:[3.4,26.4,3.6,4.8],
+  head:[3.6,27.6,8.6,1],look:[150,-38,8],eyes:[0,0,0,0]}
+// The nose at the ground.
+const sniff={...stand,
+  mid:[0,17.6,0,6.9],chest:[10.8,16.4,0,6.6],neck:[17.8,15.8,0,4.5],
+  shoulderN:[9.8,14.2,3,4.4],elbowN:[6.2,8.9,3.6,2.6],shoulderF:[11.8,14.2,-3,4],elbowF:[8.6,8.9,-3.4,2.5],
+  head:[23.6,10.4,0,1],look:[25,-32,0],
+  tail1:[-22.5,21.5,0,1.9],tail2:[-28,23.5,0,1.9],tail3:[-32,28,0,1.9],tail4:[-32.5,33.5,0,1.8],tail5:[-30,37.5,0,1.4]}
+// The back goes up, all four paws stay.
+const arch={...stand,
+  hip:[-10.4,22.4,0,6.4],mid:[.2,26,0,6.6],chest:[9.8,21.8,0,6.5],neck:[15.4,22.8,0,4.5],
+  shoulderN:[9.2,18.6,3,4.4],elbowN:[8,11.6,3.4,2.6],shoulderF:[11.6,18.6,-3,4],elbowF:[11.6,11.6,-3.2,2.5],
+  head:[20,22.4,0,1],look:[25,-22,0],eyes:[0,0,0,0],
+  tail0:[-15,25.4,0,2],tail1:[-18.6,30,0,1.9],tail2:[-19.6,35.6,0,1.9],tail3:[-18.4,41,0,1.9],tail4:[-15.4,45,0,1.8],tail5:[-11.4,46.4,0,1.4]}
+// Low on the ground, ready to leap.
+const stalk={...stand,
+  hip:[-11.6,14.2,0,6.6],mid:[-.4,11.8,0,6.6],chest:[9.8,10,0,6.5],neck:[16,12.4,0,4.6],
+  shoulderN:[9.4,9,3.4,4.4],elbowN:[3.4,5.8,4,2.6],wristN:[8.6,3,3.6,1.8],shoulderF:[11.2,9,-3.4,4],elbowF:[6.6,5.8,-3.8,2.5],wristF:[12,3,-3.4,1.8],
+  head:[21.4,15,0,1],look:[24,-6,0],
+  tail0:[-16.6,14.6,0,2],tail1:[-21.8,12,0,1.9],tail2:[-27.4,9.4,0,1.9],tail3:[-33,7.6,0,1.9],tail4:[-38.2,7.4,0,1.8],tail5:[-42.4,9,0,1.4]}
+const leap={...stand,
+  hip:[-11.4,17.4,0,6.3],mid:[0,19.4,0,6.6],chest:[11,18.6,0,6.5],neck:[17,21.4,0,4.5],
+  toeN:[-19.6,4.4,3.4,1.9],toeF:[-17,4,-3.2,1.9],
+  shoulderN:[11.4,16.4,3,4.4],elbowN:[15.6,11.6,3.2,2.6],wristN:[21,13.4,2.8,1.8],pawN:[23.6,12.4,2.6,2.1],
+  shoulderF:[12.6,16.4,-3,4],elbowF:[17.2,11.6,-3,2.5],wristF:[22.4,13,-2.6,1.8],pawF:[25,11.8,-2.4,2.1],
+  head:[23,25,0,1],look:[24,-14,0],
+  tail0:[-16.4,19.4,0,2],tail1:[-22,20.6,0,1.9],tail2:[-27.6,21.4,0,1.9],tail3:[-33,22.6,0,1.9],tail4:[-37.6,25,0,1.8],tail5:[-40.8,28.4,0,1.4]}
+// Both fore paws hold something down.
+const pin={...stand,
+  hip:[-11.4,19,0,6.5],mid:[-.4,16.2,0,6.8],chest:[10,13,0,6.6],neck:[15.6,17,0,4.6],
+  shoulderN:[10,11,3.2,4.4],elbowN:[11.6,4.9,4,2.6],wristN:[17.4,2.8,2.8,1.8],pawN:[20,1.9,2.4,2.1],
+  shoulderF:[11.4,11,-3.2,4],elbowF:[13.2,4.9,-3.8,2.5],wristF:[18.8,2.8,-2.6,1.8],pawF:[21.4,1.9,-2.2,2.1],
+  head:[19.6,19.6,0,1],look:[24,-34,0],
+  tail0:[-16.4,22,0,2],tail1:[-21,25,0,1.9],tail2:[-24.6,29.4,0,1.9],tail3:[-25.4,35,0,1.9],tail4:[-23.4,40.2,0,1.8],tail5:[-19.6,43,0,1.4]}
+// From a stand one paw reaches for something in the air.
+const reach={...stand,
+  hip:[-12.4,19.2,0,6.5],mid:[-.6,18.8,0,6.9],chest:[9.6,20.6,0,6.7],neck:[15.2,26.6,0,4.6],
+  shoulderN:[9.8,18.4,3,4.4],elbowN:[14.4,13.4,3.6,2.6],wristN:[19,17.4,3,1.8],pawN:[20.6,21,2.6,2.1],
+  head:[19.4,32,0,1],look:[26,8,0]}
+for(const one of [sniff,arch,stalk,leap,pin,reach])for(const side of 'NF')for(const name of ['thigh','knee','hock','heel'])one[name+side]=[...one[name+side]]
+for(const one of [sniff,arch,stalk,leap,pin,reach]){hindStep(one,'N');hindStep(one,'F')}
+export const poses={stand,sit,loaf,curl,bow,wash,moon,scratch,groom,sniff,arch,stalk,leap,pin,reach}
 
 // Its coat: ginger over the shoulders, dark over the rump, the rest is white.
 const marks=[[ginger,[[.295,0],[.33,58],[.42,84],[.52,73],[.6,88],[.7,66],[.745,0]]],[dark,[[0,180],[.12,150],[.17,100],[.22,83],[.27,60],[.305,0]]]]
-export function drawCat(b,p,sun,look={}){
+export function drawCat(b,p,sun,look){melting(b,p.turn[0],(as,b)=>paintCat(b,p,sun,look,as))}
+function paintCat(b,p,sun,look={},as){
   const {paint}=b,view=facing(p.turn[0]),paintPart=painter(b,sun,.31,ink),part=(limbs,how)=>paintPart(limbs,{colour:fur,...how})
-  const across=Math.cos(p.turn[0]*Math.PI/180),toUs=Math.sin(p.turn[0]*Math.PI/180),near=across>=0?'N':'F',far=near==='N'?'F':'N'
+  const [across,toUs]=aspect(p.turn[0]),[beside,to]=aspect(as),near=beside>=0?'N':'F',far=near==='N'?'F':'N',seen=facing(as)
   const back=ease((-toUs-.45)/.45)
   const n=view(...p.chest),coat=pelt(view,[p.hip,p.mid,p.chest,p.neck],fur,marks),dye=()=>coat(paint)
   const leg=(side,front)=>{
@@ -71,7 +120,7 @@ export function drawCat(b,p,sun,look={}){
     return chain(view,...j.map(name=>p[name+side]))
   }
   const toes=(side,name)=>{
-    if(toUs<-.45)return
+    if(to<-.45)return
     const a=p[name+side],z=view(a[0],a[1],a[2]),r=a[3],dir=view(a[0]+1,a[1],a[2]),dx=dir[0]-z[0]
     for(const o of [-.32,.38])paint(stroke([z[0]+dx*r*.75+o*r,z[1]-r*.05,z[0]+dx*r*.95+o*r*1.05,z[1]+r*.35,z[0]+dx*r*.8+o*r,z[1]+r*.85],.24,.2,.3),ink,line)
   }
@@ -81,7 +130,7 @@ export function drawCat(b,p,sun,look={}){
   const shadow=view(...p.hip)[0],span=p.hip[3]*.8
   const bounds=[shadow-span,shadow+span]
   for(const key of ['pawN','pawF','toeN','toeF'])bounds.push(view(...p[key])[0])
-  if(!look.branch)under(b,Math.min(...bounds)-1.5,Math.max(...bounds)+1.5,2.6,p.tail3[1]<4?1.6:.4)
+  if(!look.branch)under(b,Math.min(...bounds)-1.5,Math.max(...bounds)+1.5,2.6,(p.tail3[1]<4?1.6:.4)+(look.lift||0)*.4,(look.lift||0)*.6)
   if(back>0)for(const toe of [p.toeN,p.toeF,p.pawN,p.pawF]){
     const [x,y]=view(toe[0],0,toe[2]),weight=back*(1-ease((toe[1]-toe[3])/2))
     if(weight>0)paint(oval(x,y,2.4,.85),`rgba(26,20,44,${.32*weight})`,`rgba(0,0,0,${.32*weight})`)
@@ -89,7 +138,7 @@ export function drawCat(b,p,sun,look={}){
   // Far legs in the shade of the body.
   const dim=ease((.62-Math.abs(across))/.34)
   // Seen from the front all four legs stand before the body, else the far ones behind it. A lifted paw comes before the face.
-  const front=toUs>0&&Math.abs(across)<.32,up=side=>!look.branch&&p['paw'+side][1]>6,arm=side=>{
+  const front=to>0&&Math.abs(beside)<.32,up=side=>!look.branch&&p['paw'+side][1]>6,arm=side=>{
     if(up(side)){
       // Raised: only the upper arm here, the forearm comes later before the face.
       const [f,u,v,r]=p['shoulder'+side],s=[f,u,front&&side===far?v*.35:v,r],e=p['elbow'+side],a=view(...s)
@@ -109,12 +158,12 @@ export function drawCat(b,p,sun,look={}){
       paint(stroke([...spot(middle-.55),...spot(middle),...spot(middle+.5)],.26,.3,.2),ink,line)
     }
   }
-  const rear=toUs<-.8
+  const rear=to<-.8
   if(!front&&!rear)part(leg(far,false),{share:dim,seed:1,rim:false})
   // Both forelegs are in the body's shade when the cat walks away.
   if(rear){
     for(const side of [far,near])part(leg(side,true),{share:.25,blend:1,seed:2,rim:false,fade:joint('shoulder'+side,7)})
-  }else if(!front&&(!up(far)||toUs<=0))part(leg(far,true),{share:dim,seed:2,rim:false,fade:joint('shoulder'+far,7)})
+  }else if(!front&&(!up(far)||to<=0))part(leg(far,true),{share:dim,seed:2,rim:false,fade:joint('shoulder'+far,7)})
   const way=[],tail=[];for(const k of ['tail0','tail1','tail2','tail3','tail4','tail5'])way.push(...view(p[k][0],p[k][1],p[k][2]).slice(0,2))
   const c=curve(way,false,4),count=c.length/2-1
   // From where on the tail lies before the body: what comes earlier is hidden behind it.
@@ -134,26 +183,29 @@ export function drawCat(b,p,sun,look={}){
     }
   }})
   if(first>0)drawTail(0)
-  const headFirst=toUs<-.35&&view(...p.head)[2]<n[2]-2
+  const headFirst=to<-.35&&seen(...p.head)[2]<seen(...p.chest)[2]-2
   if(headFirst)drawHead(b,p,view,part,look)
   // A little hair stands out at the chest.
   const [cf,cu,cs,cr]=p.chest,hair=(f,u,a,c)=>chain(view,[cf+f*.6,cu+u*.6,cs,2],[cf+a,cu+c,cs,.15])
   part([...chain(view,p.hip,p.mid,p.chest,p.neck,...(headFirst?[]:[[p.head[0],p.head[1],p.head[2],4]])),...hair(cr*.7,0,cr*.96,-cr*.72),...hair(cr*.8,2,cr*1.14,-cr*.2)],{blend:3.4,dye})
+  // A hind leg that scratches comes last, over the shoulder and the head.
+  const lifted=side=>p.hip[1]<12&&p['toe'+side][1]>13
   // Hind leg: only its front line shows, the thigh flows into the body.
-  const sits=p.hip[1]<12&&toUs>.55,blend=mix(2.4,1.65,back)
+  const sits=p.hip[1]<12&&to>.55,blend=mix(2.4,1.65,back)
   // Looking straight away, the two thighs share an outline. When the feet
   // overlap in projection keep the nearer leg's edge in front of the other.
-  if(rear&&Math.abs(across)<.24&&view(...p.toeF)[0]-view(...p.toeN)[0]>4.5){
+  if(rear&&!beside&&view(...p.toeF)[0]-view(...p.toeN)[0]>4.5){
     part([...leg('N',false),...leg('F',false)],{blend,dye,seed:4,rim:false,fade:joint('hip',10.5)})
-  }else for(const side of front||rear?[far,near]:[near]){
+  }else for(const side of front||rear?[far,near]:[near])if(!lifted(side)){
     part(leg(side,false),{blend,dye:sits?undefined:dye,seed:4,rim:false,fade:behind(side)})
     toes(side,'toe')
   }
-  if(front||toUs>0&&up(far))arm(far)
+  if(front||to>0&&up(far))arm(far)
   if(!rear)arm(near)
   if(first<count)drawTail(first)
   if(!headFirst)drawHead(b,p,view,part,look)
-  for(const side of [far,near])if(up(side)&&(side===near||toUs>0))raise(side)
+  for(const side of [far,near])if(up(side)&&(side===near||to>0))raise(side)
+  for(const side of [far,near])if(lifted(side)){const [x,y,r]=behind(side);part(leg(side,false),{blend:1.8,seed:4,rim:false,fade:[x,y,r*1.05]})}
 }
 
 function drawHead(b,p,view,part,{wide=.62,shine=0}){
@@ -266,8 +318,12 @@ function hindStep(p,side,crouch=0){
   thigh[3]=5.15;knee[3]=3.05;hock[3]=1.85;heel[3]=1.65
 }
 const size=1.3,rest=poses.stand.turn[0],stroll={speed:42,wide:17,lift:3},climb={speed:27,wide:13.75,lift:2.6,gait:{duty:.625,bounce:.35}}
-// The stones before us, the middle of the platform, before the shelter, its edge, beside the front post, the far end.
-const low=[[1068,637],[894,528],[792,527],[978,598],[648,467],[562,441]].map(([x,y])=>place(x,y,platform.top,size))
+// The stones before us, the middle of the platform, before the shelter, its edge, beside the front post, the far end,
+// the white line before the shelter, beside its second post, the smooth slab before the board.
+const low=[[1068,637],[894,528],[792,527],[978,598],[648,467],[562,441],[700,498],[846,508],[1020,560]].map(([x,y])=>place(x,y,platform.top,size))
+// Free stones: before the grass and the posts and behind the edge.
+const rows=(list,x)=>{const n=list.findIndex(one=>one[0]>x),[a,b]=list[Math.max(1,n)-1],[c,d]=list[Math.max(1,n)];return mix(b,d,clamp((x-a)/(c-a)))}
+const bare=(x,y)=>x>555&&x<1200&&y<rows([[410,424],[577,477],[761,547],[1035,627],[1280,706]],x)-7&&y>rows([[540,434],[700,466],[835,497],[1000,528],[1130,556],[1280,575]],x)+3
 const grass={...place(1224,546,platform.top,size),hides:true}
 // Before the grass it stops and turns to it: from here the way in is straight, along an axis.
 const gate=(([x,y])=>place(1224-x*140,546-y*140,platform.top,size))(toward(-112.5))
@@ -277,83 +333,139 @@ const upon=(i,lean)=>({x:ridge[i][0],y:ridge[i][1],scale:tall,lean,high:true,i})
 const trunk={...upon(0,0),hides:true},roof=[upon(10,-4),upon(12,-3),upon(24,10)]
 const roads=new Map()
 function road(a,b){
-  const key=[a.x,a.y,b.x].join()
+  const key=[a.x,a.y,b.x,b.y].join()
+  if(roads.size>90)roads.clear()
   if(!roads.has(key)){
     const path=a.high?ledge(a.i<b.i?ridge.slice(a.i,b.i+1):ridge.slice(b.i,a.i+1).reverse(),tall):way([[a.x,a.y],[b.x,b.y]],platform.top,size)
-    roads.set(key,a===trunk||b===trunk?limbRoad(path):path)
+    roads.set(key,a===trunk||b===trunk?{...limbRoad(path),limb:true}:a.high?roofRoad(path):path)
   }
   return roads.get(key)
 }
 const part=hour=>hour>18.9||hour<5?'night':hour>16.5?'dusk':'day'
 // Where a span of its life begins: the one before it ends there.
 const home=(n,hour)=>{const x=chance(n,811);return part(hour)!=='night'||x<.35?low[0]:x<.75?roof[1]:low[2]}
-const walkTo=(add,m,to)=>{if(m.at!==to)go(add,m,road(m.at,to),m.at===trunk||to===trunk?climb:stroll,to)}
+// Every walk has a pace of its own: slow, as ever or brisk.
+const paced=dice=>{const k=dice?choose(dice,[[2,.8],[4,1],[2,1.22]])*(.94+.12*dice()):1;return {speed:42*k,wide:17*(.5+.5*k),lift:3}}
+const walkTo=(add,m,to,dice)=>{if(m.at!==to)go(add,m,road(m.at,to),m.at===trunk||to===trunk?climb:dice?paced(dice):stroll,to)}
+// An axis on which we see its face, near to the one it has; never straight at us, there the body has no sides.
+function seen(turn,dice){
+  const near=open(turn),one=near+step*(dice?choose(dice,[[1,-2],[2,-1],[4,0],[2,1],[1,2]]):0),t=clamp(one,step,180-step)
+  return t===90?turn>90||turn<-90?90+step:90-step:t
+}
 // To another place, and there to a side from which we see its face. To the roof and down it goes by the
-// tree: into the grass, up behind the trunk where nobody sees it, out on the limb.
-function visit(add,m,to){
+// tree: into the grass, up behind the trunk where nobody sees it, out on the limb. With dice it takes its time:
+// now and then it stops on the way, looks round or has a sniff.
+function visit(add,m,to,dice){
   if(m.at===to)return
-  if(!m.at.hides)add('stand',1.1,.4,'look',here(m))
+  const some=(a,b)=>a+(b-a)*dice()
+  // Away from us or straight at us it does not stay.
+  if(!m.at.hides&&Math.abs(m.turn)!==90)add('stand',1.1,.4,'look',here(m))
   if(!!m.at.high!==!!to.high){
-    if(!m.at.high)walkTo(add,m,gate)
+    if(!m.at.high)walkTo(add,m,gate,dice)
     walkTo(add,m,m.at.high?trunk:grass)
     m.at=m.at.high?grass:trunk;m.turn=m.at.high?0:-22.5
     add('stand',0,6.5,'away',here(m))
     if(m.at===grass)walkTo(add,m,gate)
   }
-  walkTo(add,m,to)
-  face(add,m,open(m.turn))
+  if(dice&&!m.at.high&&dice()<.42){
+    const line=road(m.at,to),{x,y,scale,turn}=line.at(line.length*some(.3,.7))
+    // Only on a straight piece, not between two axes, and not straight away from us.
+    if(line.length>90&&bare(x,y)&&Math.abs(turn-axis(turn))<.5&&Math.abs(Math.abs(turn)-90)>9){
+      walkTo(add,m,{x,y,scale,lean:0},dice);m.turn=axis(turn)
+      if(dice()<.45){add('sniff',.7,some(1.4,3),'sniff',here(m));add('stand',.6,some(.2,.9),'look',here(m))}
+      else add('stand',.3,some(1,3),'look',here(m))
+    }
+  }
+  walkTo(add,m,to,dice)
+  face(add,m,to.high?open(m.turn):seen(m.turn,dice))
 }
+// What it does by day where it is, and how often. "still": seated things, good for the roof too.
+const still=[[3,'look'],[3,'wash'],[2.6,'groom'],[1.1,'scratch'],[.6,'yawn']]
+const busy=[...still,[3,'butterfly'],[1.8,'sniff'],[1.4,'gaze'],[1,'swat'],[1,'hunt'],[.7,'shake'],[.7,'arch']]
 function plan(add,dice,hour,m){
   const some=(a,b)=>a+(b-a)*dice(),now=part(hour)
-  const next=(pose,move,stay,act)=>add(pose,move,stay,act,here(m)),left=()=>{if(m.turn>90){next('stand',1,.3,'look');face(add,m,22.5)}}
+  const next=(pose,move,stay,act)=>{add(pose,move,stay,act,here(m));m.pose=pose},left=()=>{if(m.turn>90){rise();face(add,m,22.5)}}
+  const rise=()=>{if(m.pose!=='stand')next('stand',1.1,some(.3,.9),'look')},seat=(a,b)=>{if(m.pose!=='sit')next('sit',some(1.1,1.4),some(a,b),'look')}
+  const visits=(to,...rest)=>{visit(add,m,to,...rest);m.pose='stand'}
+  // By lot, but not what it has just done.
+  const pick=list=>{const one=choose(dice,list,m.past??=[]);m.past=[one,...m.past.slice(0,2)];return one}
   const sleep=(a,b)=>{next('loaf',1.7,some(5,11),'rest');next('curl',2.2,some(a,b),'sleep')}
   const wake=()=>{
-    next('loaf',2,some(3,6),'wake');next('loaf',.3,3.6,'yawn')
-    next('stand',1.2,.5,'');next('bow',1.1,2.6,'stretch');next('stand',1,some(.6,1.6),'look')
+    next('loaf',2,some(3,6),'wake');if(dice()<.8)next('loaf',.3,3.6,'yawn')
+    next('stand',1.2,.5,'')
+    const x=dice()
+    if(x<.75)next('bow',1.1,some(2.4,3),'stretch'),next('stand',1,some(.4,1),'look')
+    if(x>.5)next('arch',1,some(1.4,2.2),'arch'),next('stand',.9,some(.5,1.4),'look')
+    if(dice()<.4)next('stand',0,1.2,'shake'),next('stand',0,some(.4,1.2),'look')
   }
-  // Another of the places in a list.
-  const other=list=>{const rest=list.filter(one=>one!==m.at);return rest[Math.floor(dice()*rest.length)]}
+  // Another of the places in a list, rather one where it has not been lately.
+  const other=list=>{const free=list.filter(one=>one!==m.at),one=choose(dice,free.map(one=>[1,one]),[m.at,...m.trips??=[]]);m.trips=[one,...m.trips.slice(0,1)];return one}
+  const doing={
+    look(){seat(3,8);if(dice()<.4)next('sit',0,some(2,5),'look')},
+    gaze(){rise();next('stand',.6,some(1.4,3.4),'look')},
+    wash(){seat(.8,3);next('wash',1,some(6,12),'wash');next('sit',.9,some(.8,3),'look')},
+    groom(){seat(.8,3);next('groom',1.1,some(4,9),'groom');next('sit',1,some(.8,3),'look')},
+    scratch(){seat(.6,2);next('scratch',.75,some(1.8,3.8),'scratch');next('sit',.75,some(.6,1.4),'look');if(dice()<.45)next('sit',0,1.2,'shake'),next('sit',0,some(.6,2),'look')},
+    yawn(){seat(1.5,4);next('sit',.3,3.6,'yawn');next('sit',0,some(1,3),'look')},
+    butterfly(){next('sit',m.pose==='sit'?0:1.2,some(6,13),'butterfly')},
+    sniff(){rise();next('sniff',.7,some(1.6,3.8),'sniff');next('stand',.6,some(.4,1.4),'look')},
+    shake(){next(m.pose==='sit'?'sit':'stand',m.pose==='sit'||m.pose==='stand'?0:.9,1.2,'shake');next(m.pose,0,some(.6,2),'look')},
+    arch(){rise();next('arch',1,some(1.4,2.4),'arch');next('stand',.9,some(.5,1.4),'look')},
+    swat(){rise();next('reach',.55,some(1.7,2.7),'swat');next('stand',.7,some(.6,1.8),'look')},
+    // Something small in a crack of the stones: it crouches, leaps and holds it down. Or was there nothing?
+    hunt(){
+      const free=[m.turn,step,180-step,2*step,180-2*step].map(turn=>{const [x,y]=toward(turn),k=m.at.scale*some(26,36);return [turn,m.at.x+x*k,m.at.y+y*k]}).find(([turn,x,y])=>turn>0&&turn<180&&turn!==90&&bare(x,y))
+      if(!free)return doing.butterfly()
+      rise();face(add,m,free[0])
+      next('stalk',.8,some(1.5,2.8),'stalk')
+      const from=m.at;m.at=place(free[1],free[2],platform.top,size)
+      add('pin',0,.62,'pounce',{...here(m),from});m.pose='pin'
+      next('pin',0,some(1.4,2.6),'peek');next('stand',.8,some(.5,1.6),'look')
+    }
+  }
+  const act=list=>doing[pick(list)]()
   if(!m.at){
-    m.at=home(m.n,hour);m.turn=22.5
+    m.at=home(m.n,hour);m.turn=22.5;m.pose='sit'
     if(now==='night'&&m.at.high)sleep(40,90),wake()
     else next(now==='day'?'sit':'moon',1.3,some(6,11),now==='night'?'fireflies':now==='dusk'?'sun':'look')
   }
   const x=dice()
   if(m.at.high){
     // On the roof it sleeps, looks round from the ridge and goes down again.
-    if(now==='dusk'){visit(add,m,roof[2]);left();next('moon',1.4,some(30,70),'sun');if(dice()<.6)visit(add,m,low[0]);return}
-    if(!m.slept){if(m.at===roof[2])visit(add,m,roof[dice()<.5?0:1]);m.slept=true;sleep(now==='night'?90:50,now==='night'?200:120);wake();return}
-    if(x<.45&&m.at!==roof[2]){visit(add,m,roof[2]);left();next(now==='night'?'moon':'sit',1.3,some(8,18),now==='night'?'moon':'look');if(dice()<.4)next('wash',1,some(7,11),'wash'),next('sit',.9,2,'look')}
+    if(now==='dusk'){visits(roof[2]);left();next('moon',1.4,some(30,70),'sun');if(dice()<.6)visits(low[0],dice);return}
+    if(!m.slept){if(m.at===roof[2])visits(roof[dice()<.5?0:1]);m.slept=true;sleep(now==='night'?90:50,now==='night'?200:120);wake();return}
+    if(x<.45&&m.at!==roof[2]){visits(roof[2]);left();next(now==='night'?'moon':'sit',1.3,some(8,18),now==='night'?'moon':'look');if(dice()<.5)act(still)}
     m.slept=false
-    visit(add,m,other(low.slice(0,3)))
+    visits(other([low[0],low[1],low[2],low[3],low[7],low[8]]),dice)
     return
   }
   if(now==='night'){
     // By night it looks at the lights in the grass or at the moon, makes its round and sleeps.
-    if(x<.62){
-      visit(add,m,other(low));left()
-      const lights=dice()<.6;next(lights?'sit':'moon',1.4,some(9,20),lights?'fireflies':'moon')
-    }else if(x<.8){visit(add,m,roof[1])}
+    if(x<.56){
+      if(dice()<.85)visits(other(low),dice)
+      const what=pick([[3,'fireflies'],[2,'moon'],[.7,'wash'],[.6,'groom'],[.5,'sniff'],[.3,'scratch']])
+      if(what!=='fireflies'&&what!=='moon'){doing[what]();return}
+      left();next(what==='moon'?'moon':'sit',1.4,some(9,20),what)
+    }else if(x<.8){visits(roof[1],dice)}
     else{sleep(60,130);wake()}
   }else if(now==='dusk'){
     // It sits upright and looks at the sun, here or from the ridge of the roof.
-    if(x<.3){visit(add,m,roof[2]);return}
-    if(x<.7)visit(add,m,other(low))
+    if(x<.33){visits(roof[2],dice);return}
+    if(x<.7)visits(other(low),dice)
+    if(dice()<.25)act([[2,'sniff'],[1,'scratch'],[1,'shake'],[1,'hunt']])
     left();next('moon',1.4,some(18,40),'sun')
-    if(dice()<.4)next('sit',1.2,some(2,4),'look'),next('wash',1,some(7,11),'wash'),next('sit',.9,2,'look')
-  }else if(x<.16&&!m.slept)visit(add,m,roof[dice()<.5?0:1])
-  else if(x<.28){next('loaf',1.7,some(9,20),'rest');next('loaf',.4,3.6,'yawn');next('stand',1.2,.5,'');next('bow',1.1,2.6,'stretch')}
+    if(dice()<.4)next('sit',1.2,some(2,4),'look'),act(still)
+  }else if(x<.2&&!m.slept)visits(roof[dice()<.5?0:1],dice)
+  else if(x<.29){next('loaf',1.7,some(9,20),'rest');wake()}
   else{
-    visit(add,m,other(low))
-    const y=dice()
-    if(y<.3)next('sit',1.2,some(1,3),'look'),next('wash',1,some(7,12),'wash'),next('sit',.9,some(1,3),'look')
-    else if(y<.6)next('sit',1.2,some(7,13),'butterfly')
-    else if(y<.85)next('sit',1.2,some(4,10),'look')
-    else next('stand',.6,some(1,2.4),'look')
+    // One thing or some more in the same place, then it goes on.
+    visits(other(low),dice)
+    act(busy)
+    if(dice()<.4)act(busy)
   }
 }
 // The end of a span: it gets up, goes to where the next one begins and sits down.
-const close={time:72,whole:['walk','turn','away'],plan(add,dice,last,m){
+const close={time:76,whole:['walk','turn','away','yawn','stretch','arch','shake','swat','pounce','peek'],plan(add,dice,last,m){
   m.at=last.data.at;m.turn=axis(last.data.turn)
   const to=home(m.n+1,m.clock(m.end))
   if(last.pose==='curl')add('loaf',2,1.6,'wake',here(m))
@@ -361,27 +473,51 @@ const close={time:72,whole:['walk','turn','away'],plan(add,dice,last,m){
   if(Math.abs(m.turn-22.5)>1){add('stand',.8,.2,'look',here(m));face(add,m,22.5)}
   add('sit',1.3,3,'look',here(m))
 }}
+// In a leap it goes from place to place in the air.
+const flight=(t,length)=>clamp((t/length-.2)/.54)
+const spot=(step,t)=>{
+  const {act,data,length}=step
+  if(act!=='pounce')return where(step,t)
+  const s=flight(t,length),a=data.from,b=data.at;return {x:mix(a.x,b.x,s),y:mix(a.y,b.y,s),scale:mix(a.scale,b.scale,s),lean:0}
+}
 const at=life(11,plan,{close,part})
 // Where it is, for those who keep out of its way: x, y, pixels for a centimetre. Nothing while it is away
 // or not there where they ask: on the platform, or with "high" on the limb and the roof.
 export function catAt(time,clock,settings,high=false){
   const {step,time:t}=at(time,clock,settings)
   if(step.act==='away'||!!step.data.at.high!==high)return null
-  const {x,y,scale}=where(step,t);return [x,y,scale]
+  const {x,y,scale}=spot(step,t);return [x,y,scale]
 }
+// Legs that lift one after the other when it gathers itself from the hold.
+const apart={...late,pawF:.24,wristF:.24,elbowF:.2,shoulderF:.14}
+// The paw keeps its forearm, however far an act moves it.
+function forearm(p,side){
+  const [a,w,e]=['paw','wrist','elbow'].map(k=>p[k+side]),pull=(o,c,lo,hi)=>{const l=Math.hypot(c[0]-o[0],c[1]-o[1],c[2]-o[2])||1,k=clamp(l,lo,hi)/l;if(k!==1)for(let i=0;i<3;i++)c[i]=o[i]+(c[i]-o[i])*k}
+  pull(a,w,2.5,5.2);pull(w,e,3.6,7.4)
+}
+const seated=pose=>['sit','loaf','curl','wash','moon','scratch','groom'].includes(pose)
 export function cat(){
-  const p={},out={x:0,y:0,scale:1,lean:0,level:platform.top,rate:12,pose:p,wide:.6,shine:0,flat:false,deep:0}
+  const p={},out={x:0,y:0,scale:1,lift:0,lean:0,level:platform.top,rate:12,pose:p,wide:.6,shine:0,flat:false,deep:0}
   return {name:'cat',from:1,box:[-51,-55,54,22],size:2.85,
     at(time,values,settings,clock){
       const {step,before,time:t}=at(time,clock,settings),{act,move,length,data}=step
       if(act==='away')return null
-      travel(p,poses[before.pose],poses[step.pose],move?clamp(t/move):1,late,feet)
+      const once=before.pose==='pin'&&step.pose!=='pin'
+      travel(p,poses[before.pose],poses[step.pose],move?clamp(t/move):1,once?apart:late,feet)
+      if(act==='pounce'){
+        // It gathers itself, flies stretched out and comes down on both fore paws.
+        travel(p,poses.stalk,poses.leap,clamp(t/length/.5),{pawN:0,pawF:0,wristN:0,wristF:0,toeN:.4,toeF:.4,heelN:.4,heelF:.4,hockN:.4,hockF:.4,kneeN:.36,kneeF:.36},[])
+        const down=clamp((t/length-.48)/.4);if(down>0)travel(p,{...p},poses.pin,down,{toeN:0,toeF:0},[])
+      }
       // Between carried high and laid round the paws the tail swings round the body, not through it.
       if(move&&t<move&&(poses[before.pose].tail3[1]>20)!==(poses[step.pose].tail3[1]>20))for(let i=2;i<6;i++){
         const from=late['tail'+i],k=clamp((t/move-from)/(1-from));p['tail'+i][2]+=Math.sin(ease(k)*Math.PI)*(i-1)*2.4
       }
       const u=t-move,stay=length-move,full=clamp(Math.min(u/.6,(stay-u)/.6)),on=ease(full)
       const add=(key,i,v)=>{p[key][i]+=v}
+      // Does a small thing that began so long ago end before the stay does?
+      const fits=(since,long=1.1)=>since>=0&&u-since>.3&&u-since+long<stay-.3
+      let quick=false
       // Breath, slower and deeper in sleep.
       const asleep=act==='sleep'?ease((t-move*.6)/4):before.act==='sleep'?1-ease(t/1.2):0
       const breath=Math.sin(time*mix(2.6,1.75,asleep)),deepness=mix(.5,1.1,asleep)
@@ -405,13 +541,15 @@ export function cat(){
         if(e>=0)add('ears',i,(i?-1:1)*.9*hold(e,0,.14,.6,.9)*(1-asleep*.5))
         if(f>=0)add('ears',2,.35*Math.abs(Math.sin(f*21))*(1-f/.45))
       }
-      // The tip of the tail has a life of its own.
-      const calm=mix(1,.35,asleep),flick=sometimes(time,7.7,1.6,41,.8),lazy=Math.sin(time*.9)+.5*Math.sin(time*.53+1)
+      // The tip of the tail has a life of its own. From a tail that lies to one that is carried the one habit goes over into the other.
+      const lay=seated(step.pose)===seated(before.pose)||!move?+seated(step.pose):seated(step.pose)?ease(t/move):1-ease(t/move),carried=1-lay
+      const calm=mix(1,.35,asleep)*lay,flick=sometimes(time,7.7,1.6,41,.8),lazy=Math.sin(time*.9)+.5*Math.sin(time*.53+1)
       const swing=flick>=0?Math.sin(flick*7.5)*Math.sin(flick/1.6*Math.PI):0
-      if(step.pose!=='stand'&&step.pose!=='bow'){
+      if(lay>0){
         add('tail5',1,(Math.max(0,lazy)*.7+Math.abs(swing)*4.2)*calm);add('tail5',0,(lazy*.5+swing*2.4)*calm)
         add('tail4',1,Math.abs(swing)*1.7*calm);add('tail4',0,swing*.9*calm)
-      }else for(let i=2;i<6;i++){const w=Math.sin(time*3-i*.7)*(i-1)*.55;add('tail'+i,0,w);add('tail'+i,2,w*1.4)}
+      }
+      if(carried>0)for(let i=2;i<6;i++){const w=Math.sin(time*3-i*.7)*(i-1)*.55*carried;add('tail'+i,0,w);add('tail'+i,2,w*1.4)}
       // The head.
       if(act==='look'||act==='rest'||act===''||act==='wake'){
         const a=act==='rest'?.35:1
@@ -437,7 +575,7 @@ export function cat(){
         add('look',0,(n*30-4)*on);add('look',1,(high*13-3)*on);add('look',2,-n*5*on)
         p.eyes[2]=n*.45*on;p.eyes[3]=(high*.4-.1)*on;add('ears',0,.5*on);add('ears',1,.5*on);add('head',0,(.8+n*.4)*on);add('head',1,high*.7*on)
         const bat=sometimes(u,11,1.1,Math.floor(step.start),.6)
-        if(bat>=0){const h=hold(bat,0,.22,.5,1.1);add('pawN',1,h*12);add('pawN',0,h*7);add('wristN',1,h*8.5);add('wristN',0,h*5);add('elbowN',1,h*3);add('elbowN',0,h*3)}
+        if(fits(bat)){const h=hold(bat,0,.22,.5,1.1);quick=true;add('pawN',1,h*12);add('pawN',0,h*7);add('wristN',1,h*8.5);add('wristN',0,h*5);add('elbowN',1,h*3);add('elbowN',0,h*3)}
       }
       if(act==='butterfly'){
         // It follows something small that flutters by.
@@ -446,7 +584,7 @@ export function cat(){
         p.eyes[2]=fx*.5*on;p.eyes[3]=.4*on
         add('ears',0,.5*on);add('ears',1,.5*on);add('head',0,.7*on);add('head',1,.8*on)
         const bat=sometimes(u,8,1.1,Math.floor(step.start),.7)
-        if(bat>=0){const h=hold(bat,0,.22,.5,1.1);add('pawN',1,h*13);add('pawN',0,h*6);add('wristN',1,h*9);add('wristN',0,h*4.5);add('elbowN',1,h*3);add('elbowN',0,h*2.5)}
+        if(fits(bat)){const h=hold(bat,0,.22,.5,1.1);quick=true;add('pawN',1,h*13);add('pawN',0,h*6);add('wristN',1,h*9);add('wristN',0,h*4.5);add('elbowN',1,h*3);add('elbowN',0,h*2.5)}
       }
       if(act==='moon'){
         add('look',0,glance(time,11,52,0,1)*7*on);add('look',1,glance(time,11,52,1,1)*4*on)
@@ -466,8 +604,57 @@ export function cat(){
         p.mouth[0]=y;add('look',1,y*17);add('ears',2,y*.6);add('head',1,y*1.2);p.eyes[0]*=1-hold(u,.2,.8,2.3,3.1);p.eyes[1]=p.eyes[0]
       }
       if(act==='stretch'){add('pawN',0,1.6*on);add('pawF',0,1.2*on);add('chest',1,-.8*on);add('look',1,6*on);add('hip',1,.6*on);const y=hold(u,.6,1.1,1.6,2.1);p.mouth[0]=.55*y}
-      const steps=carry(p,out,step,t,rest,2.4,stance),high=!!data.at.high,goes=act==='walk'||act==='turn'
-      out.branch=steps&&data.road.grip?data.road.on:null
+      if(act==='wash')forearm(p,'N')
+      if(act==='sniff'){
+        // The nose goes to and fro over the ground, with short breaths.
+        const n=Math.floor(time*12)%3,way=Math.sin(u*1.7)*.7+Math.sin(u*.9+1)*.3
+        add('look',0,way*13*on);add('look',1,(n*1.5-1.5)*on);add('head',2,way*2.6*on);add('neck',2,way*1.2*on);add('head',0,Math.sin(u*1.3)*1.3*on);add('head',1,(n*.16+Math.sin(u*2.1)*.5)*on);add('ears',0,.3*on);add('ears',1,.3*on)
+      }
+      if(act==='shake'){
+        // The head turns about the nose, the ears fly after it.
+        const k=hold(u,.02,.24,.72,1.08),s=Math.sin(u*22)*k,after=Math.sin(u*22-1.1)*k
+        add('look',2,s*17);add('look',0,s*5);add('head',2,s*.5);add('look',1,-5*k);add('ears',0,-after*.9);add('ears',1,-after*.9);add('ears',2,.4*k)
+        p.eyes[0]*=1-hold(u,0,.16,.8,1.05);p.eyes[1]=p.eyes[0];quick=true
+      }
+      if(act==='scratch'){
+        // Quick strokes in bursts, with a short rest between them.
+        const k=u%1.9,burst=ease((k-.05)/.18)*(1-ease((k-1.25)/.2))*on*clamp((stay-u-.2)/.3),s=Math.sin(u*25)*burst
+        add('toeN',1,s*2.2);add('toeN',0,-s*1.4);add('heelN',1,s*1.8);add('heelN',0,-s*1.1);add('hockN',1,s*1.1);add('hockN',0,-s*.6);add('kneeN',1,s*.35)
+        add('head',1,s*.3);add('look',2,s*1.6+burst*3);add('ears',0,s*.25);quick=true
+      }
+      // Seen nearly from the front the head of a cat that grooms turns less, so that the face stays in sight; it goes over into the next pose with this.
+      const licks=act==='groom'?ease(t/(move||1)):before.pose==='groom'&&t<move?1-ease(t/move):0
+      if(licks>0)p.look[0]*=1-.42*licks*(1-ease((Math.abs(((act==='groom'?data:before.data)?.turn??0)-90)-18)/20))
+      if(act==='groom'){
+        // Long strokes of the tongue, each a little lower, then again from above.
+        const k=u%3.6,s=Math.sin(u*8.6)*on,low=ease(k/2.9)*(1-ease((k-3)/.6))*on
+        add('look',1,s*5-low*5);add('head',1,s*.7-low*2.2);add('head',0,-low*1.2);add('neck',1,-low*1);p.mouth[0]=.2*on*(s>0?1:.35)
+      }
+      if(act==='arch'){const y=ease((u+.4)/.9)*(1-ease((u-stay+.7)/.7));add('mid',1,1.1*y);add('hip',1,.3*y);add('look',1,-6*y);for(let i=2;i<6;i++)add('tail'+i,1,(i-1)*.35*Math.sin(u*9)*.3*y)}
+      if(act==='stalk'){
+        // The eyes hold on to it, the hindquarters sway before the leap.
+        const s=Math.sin(u*9.5)*ease((u-.5)/.6)*(1-ease((u-stay+.15)/.15))
+        add('hip',2,s*1.1);add('mid',2,s*.35);add('tail0',2,s*.9);for(let i=1;i<6;i++)add('tail'+i,2,Math.sin(u*9.5-i*.5)*ease((u-.5)/.6)*(1-ease((u-stay+.15)/.15))*(.8+i*.35))
+        add('ears',0,.6*ease(t/.5));add('ears',1,.6*ease(t/.5));add('head',1,-.8*on);quick=true
+      }
+      if(act==='pounce'){add('ears',0,.6);add('ears',1,.6);quick=true}
+      if(act==='peek'){
+        // Is it there? It lifts one paw a little and looks under it.
+        const h=hold(u,.55,.85,1.05,1.35),e=1-ease(u/.5);add('ears',0,.6*e+.4*h);add('ears',1,.6*e+.4*h)
+        add('pawN',1,h*4.2);add('pawN',0,-h*.8);add('wristN',1,h*3.6);add('wristN',0,-h*.6);add('elbowN',1,h*1.2)
+        add('look',2,h*9);add('look',0,Math.sin(u*2.3)*5*ease(u/.4)*on);add('head',1,-h*1.6);add('head',0,h*.6);quick=true
+      }
+      if(act==='swat'){
+        // A leaf sails by: the paw strikes after it, down and to the side.
+        const k=u/.52,n=Math.floor(k),s=n<Math.floor(stay/.52)?Math.sin((k-n)*Math.PI)**2*on:0,side=n%2?1:-.6,fy=Math.sin(u*2.6)
+        add('pawN',1,-s*7+fy*.8*on);add('pawN',0,s*2.6);add('pawN',2,s*side*2.6);add('wristN',1,-s*4.6+fy*.5*on);add('wristN',0,s*1.9);add('wristN',2,s*side*1.6);add('elbowN',1,-s*1);add('elbowN',0,s*.8)
+        add('look',1,(fy*6-s*7)*on);add('look',0,(s*side*7+Math.sin(u*1.9)*6)*on);add('ears',0,.5*on);add('ears',1,.5*on);p.eyes[3]=.3*on;quick=true
+        forearm(p,'N')
+      }
+      out.act=act
+      const air=act==='pounce'?flight(t,length):0
+      const steps=carry(p,out,act==='pounce'?{act:'look',data:{at:spot(step,t),turn:data.turn},length}:step,t,rest,2.4,stance),high=!!data.at.high,goes=act==='walk'||act==='turn'
+      out.branch=steps&&data.road.limb?data.road.on:null
       const crouch=out.branch?balance(p,steps,out.branch):0
       if(out.branch)out.done=steps.distance
       if(goes){
@@ -480,7 +667,8 @@ export function cat(){
       // The tail is carried high and swings with the steps.
       if(steps)for(let i=2;i<6;i++){const w=Math.sin(steps.phase*Math.PI*2-i*.6)*(i-1)*.55*steps.going;add('tail'+i,2,w*1.2);add('tail'+i,1,steps.going*(i-1)*.5)}
       out.lean=mix(before.act==='away'?out.lean:where(before,before.length).lean||0,out.lean,ease(t/.5))
-      out.rate=goes?24:asleep>.95?6:12
+      out.lift=act==='pounce'?4*air*(1-air)*7.6*out.scale:0
+      out.rate=goes||quick?24:asleep>.95?6:12
       out.high=high;out.flat=high;out.far=high?.03:0
       out.deep=high?0:hedge(out.x,out.y)
       out.wide=mix(1.05,.52,values.sunUp);out.shine=1-ease(values.sunUp*3)
@@ -489,9 +677,9 @@ export function cat(){
       return out
     },
     draw(b,state,sun){
-      const {pose,wide,shine,lean,high,x,y,scale,branch}=state
+      const {pose,wide,shine,lean,high,x,y,scale,branch,lift}=state
       if(branch)branchShadow(b,state)
-      leaning(b,sun,lean,sun=>drawCat(b,pose,sun,{wide,shine,branch}))
+      leaning(b,sun,lean,sun=>drawCat(b,pose,sun,{wide,shine,branch,lift:lift/scale}))
       if(high&&x>1090)behind(b,x,y,scale,-1)
     }}
 }

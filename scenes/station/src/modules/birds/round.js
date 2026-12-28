@@ -24,14 +24,14 @@ export function ball({middle=[0,0],front,back,high,wide,slim=[0,0],thin=slim,sag
   const place=([X,Y,Z])=>at([middle[0]+X*(X>0?front:back),middle[1]+drop(X)+Y*high*grow(slim,X),Z*wide*grow(thin,X)])
   // The outermost point in a direction of the picture.
   function edge(mx,my){
-    const a=local([0,1,2].map(i=>mx*right[i]+my*up[i]))
-    let p=[0,0,0]
+    const [a,b,c]=local([0,1,2].map(i=>mx*right[i]+my*up[i]))
+    let X=0,Y=0,Z=0
+    // By far the most work of a drawing: plain numbers, no lists.
     for(let n=0;n<7;n++){
-      const [X,Y,Z]=p,q=[(X>0?front:back)*a[0]+(dropping(X)+Y*high*slope(slim,X))*a[1]+Z*wide*slope(thin,X)*a[2],high*grow(slim,X)*a[1],wide*grow(thin,X)*a[2]]
-      const l=hypot(...q)||1
-      p=q.map(v=>v/l)
+      const p=(X>0?front:back)*a+(dropping(X)+Y*high*slope(slim,X))*b+Z*wide*slope(thin,X)*c,q=high*grow(slim,X)*b,r=wide*grow(thin,X)*c,l=sqrt(p*p+q*q+r*r)||1
+      X=p/l;Y=q/l;Z=r/l
     }
-    return see(place(p))
+    return see(place([X,Y,Z]))
   }
   // A place of the side view on the surface: where it is on the picture. Behind the edge it goes to the edge.
   function lift(f,u,side){
