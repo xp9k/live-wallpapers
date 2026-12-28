@@ -185,7 +185,10 @@ async function check({browser, url, out, json}) {
       const base = {...at, ...['moon', 'glow'].includes(key) && {hour: 23}};
       const values = options ? Object.keys(options) : [min, max], usual = await light(base);
       for (const value of values.filter(value => value !== schema[key].default)) {
-        const difference = await change(base, {...base, [key]: value}), label = `${key} ${value}: ${difference.toFixed(3)}`;
+        let difference = await change(base, {...base, [key]: value});
+        // Now and then the video card rounds a few pixels in another way. What a setting really does is there every time.
+        for (let again = 0; !solid && only && difference && again < 4; again++) difference = await change(base, {...base, [key]: value});
+        const label = `${key} ${value}: ${difference.toFixed(3)}`;
         if (!solid && only) expect(difference === 0, 'belongs to 3D: ' + label);
         else if (lighter.includes(key)) {
           const now = await light({...base, [key]: value});

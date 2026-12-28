@@ -4,7 +4,7 @@ const round=(x,y,w,h=w)=>[0,1,2,3,4,5,6,7].map(i=>[x+w*Math.cos(i*Math.PI/4),y+h
 // The open wing of the owl, from the front: the feathers hang like a fan from the shoulder.
 function spreadWing(b,wing,m){
   const s=(x,y)=>`${(m*(8+(x-8)*wing)).toFixed(2)},${(20+(y-20)*(.55+.45*wing)).toFixed(2)}`,tips=[[13,2],[17.6,.8],[21.8,1.6],[25.4,4.2],[28,8.2]]
-  b.form([s(7.6,33.5),s(13,33.6),s(19,29),s(25,20),s(28.8,9.6)+'!',...tips.toReversed().flatMap(([x,y],i)=>[s(x,y)+'!',s(x-2.2,y+(i<4?1.9:2.6))+'!']),s(8,10)].join(' '),'#b7a083',()=>{
+  b.form([s(7.6,33.5),s(13,33.6),s(19,29),s(25,20),s(28.8,9.6)+'!',...[...tips].reverse().flatMap(([x,y],i)=>[s(x,y)+'!',s(x-2.2,y+(i<4?1.9:2.6))+'!']),s(8,10)].join(' '),'#b7a083',()=>{
     b.dab([s(7,35),s(14,35),s(20,30),s(27,19),s(24,17.5),s(18,24.5),s(12,28),s(7,28)].join(' '),'#7d6853')
     for(const [r,w] of [[.5,.9],[.68,1],[.86,1.1]])b.line([[9,8],...tips,[30,10]].map(([x,y])=>s(10+(x-10)*r,30+(y-30)*r)).join(' '),w,'#84705a')
     for(const [x,y] of tips)b.line(`${s(11+(x-11)*.3,29+(y-29)*.3)} ${s(x-1.4,y+2)}`,.4,'#5c4a3b')

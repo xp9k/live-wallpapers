@@ -219,7 +219,7 @@ export function tree(data,{air=airAt}={}){
   const posts=floors.flatMap(y=>Array.from({length:round},(_,k)=>[foot[0]+reach(y)*sin(k/round*2*PI),y,foot[2]+reach(y)*cos(k/round*2*PI)])),blows=num(posts.length*3)
   const nearPosts=new Int32Array(count*4),shares=num(count*4)
   boughs.forEach(({n,on})=>{
-    const [x,y,z]=on(.7),a=((Math.atan2(x-foot[0],z-foot[2])/2/PI+1)%1)*round,k=floor(a),t=a-k,j=clamp(floors.findIndex(v=>v>y)-1,0,floors.length-2),i=y>=floors.at(-1)?floors.length-2:j,u=clamp((y-floors[i])/(floors[i+1]-floors[i]))
+    const [x,y,z]=on(.7),a=((Math.atan2(x-foot[0],z-foot[2])/2/PI+1)%1)*round,k=floor(a),t=a-k,j=clamp(floors.findIndex(v=>v>y)-1,0,floors.length-2),i=y>=floors[floors.length-1]?floors.length-2:j,u=clamp((y-floors[i])/(floors[i+1]-floors[i]))
     ;[[0,0],[0,1],[1,0],[1,1]].forEach(([d,e],m)=>{nearPosts[n*4+m]=((i+d)*round+(k+e)%round)*3;shares[n*4+m]=(d?u:1-u)*(e?t:1-t)})
   })
   const scene=air===airAt,unrest=.55
