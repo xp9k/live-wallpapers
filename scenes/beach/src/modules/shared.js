@@ -18,13 +18,26 @@ export const uniforms=()=>Object.assign({},...fields.map(one=>one.uniforms))
 export function material({vertex,fragment,uniforms:own={},...rest}){
   return new T.ShaderMaterial({vertexShader:common+vertex,fragmentShader:common+fragment,uniforms:{...uniforms(),...own},...rest})
 }
-// A pass over a whole target: run(renderer, target).
+// A pass over a whole target. It draws every texel, so nothing is cleared before: a clear costs time, and on
+// some cards two texels keep its colour now and then, which the surf then carries on.
 const flat=new T.OrthographicCamera(),screen=new T.Mesh(new T.PlaneGeometry(2,2))
 screen.frustumCulled=false
 export function pass(renderer,material,target){
+  const clears=renderer.autoClear
+  renderer.autoClear=false
   screen.material=material
   renderer.setRenderTarget(target)
   renderer.render(screen,flat)
+  renderer.autoClear=clears
+}
+// Every number of a target becomes 0.
+export function empty(renderer,target){
+  const before=renderer.getRenderTarget(),alpha=renderer.getClearAlpha()
+  renderer.setClearAlpha(0)
+  renderer.setRenderTarget(target)
+  renderer.clear()
+  renderer.setRenderTarget(before)
+  renderer.setClearAlpha(alpha)
 }
 // Lets go of the renderer that drew last.
 export function release(){

@@ -28,12 +28,23 @@ void main(){
   float hx=max(.002,.5*(o.x+r.x)),hy=max(.002,.5*(o.x+u.x));
   v.x-=dt/dx*((max(Fl+F,0.)*(o.y-l.y)+min(F+Fr,0.)*(r.y-o.y)+max(Hd+Hrd,0.)*(o.y-d.y)+min(H+Hr,0.)*(u.y-o.y))*.5/hx+G*(er-eo));
   v.y-=dt/dx*((max(Hd+H,0.)*(o.z-d.z)+min(H+Hu,0.)*(u.z-o.z)+max(Fl+Flu,0.)*(o.z-l.z)+min(F+Fu,0.)*(r.z-o.z))*.5/hy+G*(eu-eo));
+  // The two layers of a column do not run alike (see surf.under.frag). What the faster one carries ahead counts as well.
+  vec2 So=flowAt(gl_FragCoord.xy).xy,Sr=flowAt(gl_FragCoord.xy+vec2(1.,0.)).xy,Su=flowAt(gl_FragCoord.xy+vec2(0.,1.)).xy;
+  vec2 Spp=flowAt(gl_FragCoord.xy+.5).xy,Spm=flowAt(gl_FragCoord.xy+vec2(.5,-.5)).xy,Smp=flowAt(gl_FragCoord.xy+vec2(-.5,.5)).xy;
+  float pp=.25*(o.x+r.x+u.x+ru.x)*Spp.x*Spp.y;
+  v-=dt/dx*vec2(r.x*Sr.x*Sr.x-o.x*So.x*So.x+pp-.25*(o.x+r.x+d.x+rd.x)*Spm.x*Spm.y,u.x*Su.y*Su.y-o.x*So.y*So.y+pp-.25*(o.x+l.x+u.x+lu.x)*Smp.x*Smp.y)/max(vec2(hx,hy),.03);
   // Waves as short as the grid die out.
   v+=.012*dt/(dx*dx)*vec2(l.y+r.y+d.y+u.y-4.*o.y,l.z+r.z+d.z+u.z-4.*o.z);
+  // Part of the falling head acts as a local pressure on the surface. It sends water away on both sides of the contact.
+  if(min(o.x,u.x)>.01)v.y+=dt*crestPush(c.x,NEAR+float(c.y+1)*dx);
   float wx=max(eo,er)-max(zo,zr),wy=max(eo,eu)-max(zo,zu);
-  // Drag of the sand: turbulent, strongest where a thin sheet rolls the grains, and viscous in a film.
-  float speed=length(v);
-  v/=1.+dt*((.012+.03*(1.-smoothstep(.02,.12,vec2(wx,wy))))*speed/max(vec2(wx,wy),.004)+3e-6/max(vec2(wx*wx,wy*wy),1e-6));
+  // Manning drag over sand, integrated implicitly so even a thin backwash cannot reverse in a step.
+  // Below 4 mm limit the roughness term and let viscous drag take over in the film.
+  const float roughness=.021;
+  vec2 depth=max(vec2(wx,wy),.004);
+  // The ground feels the lower layer only.
+  vec2 slip=.5*vec2(So.x+Sr.x,So.y+Su.y),drag=dt*G*roughness*roughness*length(v-slip)*pow(depth,vec2(-4./3.));
+  v=(v+drag*slip)/(1.+drag+dt*3e-6/max(vec2(wx*wx,wy*wy),1e-6));
   v=clamp(v,-5.,5.)*step(4e-4,vec2(wx,wy));
   // Far beside the picture the water calms down: no current may feed itself through the open sides.
   float side=min(gl_FragCoord.x,float(last.x+1)-gl_FragCoord.x)*dx;

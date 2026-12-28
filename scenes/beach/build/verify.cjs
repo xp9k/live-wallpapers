@@ -171,10 +171,19 @@ async function check({browser, url, out, json}) {
       assert.ok(change < 1.5, `${mode}: light jumps between sun and moon at ${after}: ${change}`);
     }
 
-    // The water mirrors the sun no longer than it is seen: at 18:20 it has just set.
-    const [middle] = place(heavens(18.333).sun.to), column = x => [x - .005, .35, .01, .2];
-    const [under, ...beside] = await look([0, -.05, .05].map(way => column(middle + way)), {...at, hour: 18.333});
-    assert.ok(under - (beside[0] + beside[1]) / 2 < 4, `${mode}: the sun shines on the water after it has set: ${[under, ...beside]}`);
+    // The water mirrors the sun no longer than it is seen: at 18:20 it has just set. A single wave or its foam
+    // may lie in so narrow a column, so this is the mean of several moments. While the sun is up its path is there.
+    const shine = async hour => {
+      const [middle] = place(heavens(hour).sun.to), moments = [9, 14, 19, 24, 29, 34];
+      let sum = 0;
+      for (const time of moments) {
+        const [under, left, right] = await look([0, -.05, .05].map(way => [middle + way - .005, .35, .01, .2]), {...at, hour, time});
+        sum += under - (left + right) / 2;
+      }
+      return sum / moments.length;
+    };
+    const shines = [await shine(17.5), await shine(18.333)];
+    assert.ok(shines[0] > 8 && shines[1] < 4, `${mode}: the sun on the water before and after it has set: ${shines}`);
 
     // The disc and its path on the water stand in one line, brighter than their surroundings.
     for (const [hour, sky_] of [[17], [22.5], [20, {moon: 'full', sunrise: 0}], [6.8, {sunrise: 0}]]) {

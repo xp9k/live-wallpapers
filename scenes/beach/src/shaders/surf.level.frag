@@ -8,12 +8,15 @@ void main(){
   float zo=ground(c),zl=ground(c-x),zr=ground(c+x),zd=ground(c-y),zu=ground(c+y);
   float dx=surfGrid.x,dt=surfGrid.y,eo=o.x+zo;
   // Slope of the pressure over a whole cell of its coarse grid: smooth, without the kinks between them.
-  vec2 one=1./vec2(last+1),at=gl_FragCoord.xy*one,wide=.5/vec2(textureSize(surfPush,0)),X=vec2(.5,0.),Y=vec2(0.,.5);
+  vec2 one=1./vec2(last+1),wide=.5/vec2(textureSize(surfPush,0)),X=vec2(.5,0.),Y=vec2(0.,.5);
   float k=.25*dt/(dx*wide.x*float(last.x+1));
-  #define Q(a,b) textureLod(surfPush,at+(a)*one+(b)*wide,0.).x
+  #define Q(a,b) textureLod(surfPush,(gl_FragCoord.xy+(a))*one+(b)*wide,0.).x
   #define SLOPE(a,b) (Q(a,b)-Q(a,-(b)))
-  vec2 v=o.yz-k*vec2(SLOPE(X,2.*X),c.y==last.y?0.:SLOPE(Y,2.*Y))*step(4e-4,o.x);
-  float vl=l.y-k*SLOPE(-X,2.*X),vn=d.z-k*SLOPE(-Y,2.*Y);
+  // Both cells must apply exactly the same correction to their common face.
+  // At a dry edge the hydrostatic step alone advances or drains the sheet.
+  vec4 wet=step(4e-4,min(vec4(r.x,u.x,l.x,d.x),o.x));
+  vec2 v=o.yz-k*vec2(SLOPE(X,2.*X),c.y==last.y?0.:SLOPE(Y,2.*Y))*wet.xy;
+  float vl=l.y-k*SLOPE(-X,2.*X)*wet.z,vn=d.z-k*SLOPE(-Y,2.*Y)*wet.w;
   float right=v.x*sill(v.x,eo,r.x+zr,max(zo,zr)),left=c.x>0?vl*sill(vl,l.x+zl,eo,max(zl,zo)):right;
   float far=v.y*sill(v.y,eo,u.x+zu,max(zo,zu)),near=c.y>0?vn*sill(vn,d.x+zd,eo,max(zd,zo)):0.;
   if(c.x==last.x)right=left;

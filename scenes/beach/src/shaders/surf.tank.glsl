@@ -29,4 +29,17 @@ float pressed(ivec2 c,vec4 push){
   float free=smoothstep(.1,.22,push.z)*(1.-smoothstep(.3,.8,push.w));
   return free*clamp((sum*k+push.y)/(4.*k+4./max(push.z*push.z,.01)),-3.*push.z,3.*push.z);
 }
-uniform sampler2D surfHeap; // x 1 where a front tumbles, yz speed of the water
+uniform sampler2D surfHeap; // x roller, yz speed, w height lost across a shoreward front in one cell
+uniform sampler2D surfFront; // the waves, see surf.crest.glsl. Two more rows below them: blows, see surf.front.frag
+int column(float x){return clamp(int((x-LEFT)/surfGrid.x),0,textureSize(surfFront,0).x-1);}
+// Push of the falling lips on the water at a distance s from the eye, out to sea, m/s2. It drives the water away to both sides.
+float crestPush(int column,float s){
+  float sum=0.;
+  for(int i=0;i<2;i++){
+    vec4 blow=texelFetch(surfFront,ivec2(column,18+i),0);
+    if(blow.z<=0.)break;
+    float d=(s-blow.x)/blow.y;
+    if(abs(d)<3.)sum+=blow.z*d*exp(-d*d);
+  }
+  return sum;
+}

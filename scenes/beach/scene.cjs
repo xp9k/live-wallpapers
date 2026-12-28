@@ -5,7 +5,7 @@ module.exports = {
   scripts: {main: 'app.js', scene: 'spatial.js', picture: 'picture.js'},
   menus: fromRanges(require('./src/modules/settings.js'), 'трёхмерный берег'),
   page: {api: 'beachWallpaper', colour: '#182331', focus: .45, stillFirst: false},
-  still: {query: 'paused=1&quality=ultra&hour=17&time=63&weather=sunny', sizes: [[1920,1080,91], [2720,1530,94]]},
+  still: {query: 'paused=1&quality=ultra&hour=17&time=75&weather=sunny', sizes: [[1920,1080,91], [2720,1530,94]]},
   preview: {query: 'paused=1&quality=high&hour=12&time=0&weather=sunny', gif: 70},
   about: {
     en: 'Surf breaks on a sandy beach under a palm in the sea breeze. Clouds drift over the sea and cast shadows, sun and moon move across the sky and shine on the waves and the wet sand. The weather changes slowly by itself or can be chosen, from sunshine to a storm with lightning.',

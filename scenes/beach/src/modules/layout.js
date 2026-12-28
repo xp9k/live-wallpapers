@@ -33,6 +33,7 @@ export const shore={
   uniforms:{trunkX:{value:palm.x}},
   glsl:`
 uniform float trunkX;
+float sandbar(float x){return 12.+2.6*sin(x*.19+.9);}
 float shoreline(float x){
   float t=clamp((x+1.4)/7.5,0.,1.);
   return 11.35+.95*t*t*(3.-2.*t)+.22*sin(x*.41+.6)+.1*sin(x*1.13+2.1);

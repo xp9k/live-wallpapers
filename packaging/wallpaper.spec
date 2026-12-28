@@ -70,6 +70,14 @@ done
 %{wallpapers}/*
 
 %changelog
+* Mon Dec 28 2026 xp9k (https://github.com/xp9k) - 2.6.0-1
+- New scene: Winter Castle, the yard of an old castle in winter, with a living fir,
+  garlands and snow from clear air to a blizzard.
+- Beach: waves curl over, strike the water and break along the crest, with currents and
+  spray. New setting for the weather, from sunshine to a thunderstorm.
+- Station: the animals have more moves and repeat themselves less, the owl sits down
+  properly, the distant firs sway in the wind.
+
 * Sun Dec 27 2026 xp9k (https://github.com/xp9k) - 2.5.1-1
 - In Station the cat shifts its weight as it climbs the branch and steps
   across the gap to the roof. Its paws stay in place while bearing weight.

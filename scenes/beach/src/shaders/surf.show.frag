@@ -1,4 +1,4 @@
-// What the other parts read: four layers in one picture, one above another.
+// What the other parts read: five layers in one picture, one above another.
 out vec4 layer_;
 uniform sampler2D surfFoamMap,surfDrift;
 float level(ivec2 c){return cell(c).x+ground(c);}
@@ -10,16 +10,21 @@ void main(){
   vec4 o=cell(c);
   if(part==0){
     float l=level(c-X),r=level(c+X),d=level(c-Y),u=level(c+Y),m=level(c);
-    // The heap of tumbling water: highest at the front, thin half a metre behind it.
-    float heap=0.;
-    vec2 one=1./vec2(last+1);
-    for(int i=0;i<6;i++){
-      vec2 at=(here+vec2(0.,(.25-float(i)*.1)/surfGrid.x))*one;
-      heap=max(heap,(.5*textureLod(surfHeap,at,0.).x+.25*(textureLod(surfHeap,at-vec2(one.x,0.),0.).x+textureLod(surfHeap,at+vec2(one.x,0.),0.).x))*(1.-abs(float(i)*.1-.15)/.5));
-    }
-    heap=min(1.,heap*1.3);
-    layer_=vec4(mix(m,.25*(l+r+d+u),.35),vec2(r-l,d-u)/(2.*surfGrid.x),heap);
-  }else if(part==1)layer_=vec4(.5*(o.y+cell(c-X).y),-.5*(o.z+cell(c-Y).z),texelFetch(surfFoamMap,c,0).xy);
-  else if(part==2)layer_=texelFetch(surfFoamMap,c,0).zwzw;
-  else layer_=texelFetch(surfDrift,c,0);
+    // Round the one-cell step of a bore along its direction of travel. Filter its
+    // normal over the same width so a moving step cannot light up one row at a time.
+    float dx=surfGrid.x,dd=level(c-2*Y),uu=level(c+2*Y);
+    float wet=smoothstep(.03,.16,o.x);
+    float h=mix(m,.25*(l+r+d+u),.35);
+    h=mix(h,(dd+4.*d+6.*m+4.*u+uu)/16.,wet);
+    float slope=mix(d-u,.5*(d-u)+.25*(dd-uu),wet);
+    layer_=vec4(h,vec2(r-l,slope)/(2.*dx),0.);
+  }else if(part==3)layer_=texelFetch(surfDrift,c,0);
+  else{
+    // The upper layer of the current, with the foam on it. The lower one, with the sand.
+    vec4 under=texelFetch(surfUnder,c,0);
+    vec2 v=.5*vec2(o.y+cell(c-X).y,o.z+cell(c-Y).z);
+    if(part==1)layer_=vec4((v+under.xy)*vec2(1.,-1.),texelFetch(surfFoamMap,c,0).xy);
+    else if(part==2)layer_=vec4(texelFetch(surfFoamMap,c,0).zw,under.z,min(1.,under.w/.9));
+    else layer_=vec4((v-under.xy)*vec2(1.,-1.),v*vec2(1.,-1.));
+  }
 }

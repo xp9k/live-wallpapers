@@ -10,7 +10,7 @@ import {swellGLSL} from './waves.js'
 import {detail} from './detail.js'
 import {daylight,size as air} from './picture-air.js'
 import {blow} from './picture-wind.js'
-import {tank} from './picture-surf.js'
+import {tank,uneven,turned} from './picture-surf.js'
 import {climate} from './weather.js'
 import {signs,tell} from './weather-field.js'
 import {rain} from './rain.js'
@@ -40,7 +40,7 @@ import cover from '../assets/picture/palm-cover.webp'
 // steps: looks for the first wave on the way of a ray, sharp: most looks along a slanted pixel,
 // tank: cells of the surf
 const levels={
-  eco:{deck:6,curtains:6,waves:4,cross:1,steps:6,sharp:2,tank:[128,104]},
+  eco:{deck:6,curtains:6,waves:4,cross:1,steps:5,sharp:2,tank:[112,92]},
   high:{deck:10,curtains:9,waves:5,cross:2,steps:8,sharp:4,tank:[176,144]},
   ultra:{deck:14,curtains:9,waves:5,cross:2,steps:11,sharp:8,tank:[200,168]}
 }
@@ -113,7 +113,7 @@ async function* build(canvas,settings,{hour,moment,progress}){
     cloudTime:{value:new Vector4()},cloudCover:{value:new Vector4()},strength:{value:new Vector4()},palmPlace:v3(),turns:{value:turns},sway:{value:new Vector2()}}
   const surf=tank(renderer,u)
   const {now:air_,...weather}=climate(settings)
-  const world=[shore.glsl,airflow.glsl,swellGLSL].join('\n')
+  const world=[shore.glsl,airflow.glsl,swellGLSL,uneven,turned].join('\n')
   const make=(fragmentShader,rest)=>new RawShaderMaterial({glslVersion:GLSL3,vertexShader,fragmentShader,uniforms:u,depthTest:false,depthWrite:false,...rest})
   const over={side:DoubleSide,blending:CustomBlending,blendSrc:OneFactor,blendDst:OneMinusSrcAlphaFactor}
   const looks={
