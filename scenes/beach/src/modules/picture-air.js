@@ -107,14 +107,37 @@ const bright=PI/lum(passed(ground+.004,sin(48.6*PI/180),[0,0,0])),moonlight=8e-4
 // The three skies of an hour one above another: air and haze of the sun, air of the moon. They take
 // the processor some milliseconds.
 const cells=size.width*size.height*4,raw=new Float32Array(cells*3)
+function tables(now,output){
+  const part=k=>output.subarray(k*cells,(k+1)*cells)
+  heaven(now.sun.to[1],bright,part(0),part(1))
+  if(now.moon.power>0)heaven(now.moon.to[1],bright*moonlight*now.moon.power,part(2))
+  else part(2).fill(0)
+}
+// During a two-minute day the hour changes every frame. Only integrate the
+// atmosphere at the ends of a three-minute interval, then interpolate in
+// linear light. The actual lamp, its shadow and the clouds still move each frame.
+const samples=[]
+function cycleTables(hour,settings){
+  const tick=hour*20,first=Math.floor(tick),blend=tick-first
+  for(let i=first;i<=first+1;i++){
+    const sample=samples[i%2]??={data:new Float32Array(raw.length)}
+    if(sample.tick===i&&sample.phase===settings.moon)continue
+    // The scattering tables depend on elevation, independent of azimuth.
+    tables(heavens(i/20,settings),sample.data)
+    sample.tick=i
+    sample.phase=settings.moon
+  }
+  const a=samples[first%2].data,b=samples[(first+1)%2].data
+  for(let i=0;i<raw.length;i++)raw[i]=a[i]+(b[i]-a[i])*blend
+}
 let done
 function skies(hour,settings){
-  const asked=[hour,settings.sunrise,settings.moon].join()
+  const asked=[hour,settings.sunrise,settings.moon,settings.timeMode].join()
   if(done?.asked===asked)return done
-  const now=heavens(hour,settings),n=cells,part=k=>raw.subarray(k*n,(k+1)*n)
-  const sunUp=sin(now.sun.height*PI/180),moonUp=sin(now.moon.height*PI/180),moon=now.moon.power
-  heaven(sunUp,bright,part(0),part(1))
-  if(moon>0)heaven(moonUp,bright*moonlight*moon,part(2));else part(2).fill(0)
+  const now=heavens(hour,settings),n=cells
+  const sunUp=now.sun.to[1],moonUp=now.moon.to[1],moon=now.moon.power
+  if(settings.timeMode==='cycle')cycleTables(hour,settings)
+  else tables(now,raw)
   const t=[0,0,0],direct=c=>c.map(v=>v*bright/PI)
   // Eyes in the dark see the light of the moon cool.
   const cool=c=>c.map((v,k)=>v**.55*[.74,.98,1.32][k]*moonlight*moon)

@@ -14,6 +14,16 @@ uniform vec2 disc;                            // power of the sun, how clear the
 uniform float dark;                           // how much the eye has given up colours, 0..1
 uniform vec3 deckLight;                       // radiance below a thin deck of grey clouds
 uniform sampler2D airMap,noiseMap,cloudMap,veilMap;
+uniform sampler2D domeMap; // radiance before the discs and stars, transmission in alpha
+uniform vec4 domePlace;   // left, width, height and texel size in the plane z=-1
+vec2 domeUV(vec3 d){return (d.xy/max(.01,-d.z)-vec2(domePlace.x,0.))/domePlace.yz;}
+// Mean transmission over the disc, with a fade to the offscreen estimate.
+float discThrough(vec3 ray,float outside){
+  vec2 uv=domeUV(ray);
+  float inside=smoothstep(.0,.06,min(min(uv.x,1.-uv.x),1.-uv.y));
+  float beam=textureLod(domeMap,uv,max(0.,log2(.009/domePlace.w))).a;
+  return mix(outside,beam,inside*smoothstep(-.02,.0,ray.y));
+}
 const float PI=3.14159265;
 out vec4 colour;
 

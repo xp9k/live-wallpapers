@@ -8,6 +8,7 @@ const {defaults, choices, moons} = require('../src/modules/settings.js');
 const {heavens} = require('../src/modules/heavens.js');
 const {climate, kinds, chance, lightning} = require('../src/modules/weather.js');
 const {view, crop} = require('../src/modules/layout.js');
+const {cloudMotion, cloudWind} = require('../src/modules/cloud-motion.js');
 
 const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
 const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality String ultra', 'fps Double 30',
@@ -50,6 +51,33 @@ function checkSky() {
 // brings less wind or waves than the user wants. Lightning depends on nothing but the time and has at
 // most two strokes in any second.
 function checkWeather() {
+  // Wind is a fraction of the slider. Six times the former drift at 20%
+  // gives 24 m/s across the view. Turning the clock never rewinds the sky.
+  const air = {wind: .2, timeMode: 'cycle'};
+  const motion = cloudMotion(air, air);
+  motion.step(120);
+  assert.ok(Math.abs(motion.way * cloudWind[0] - 2880) < .001);
+  const firstAge = motion.age;
+  assert.ok(firstAge > 360 && motion.deck === motion.way);
+  for (let day = 2; day <= 7; day++) {
+    motion.step(120);
+    assert.ok(Math.abs(motion.age - day * firstAge) < .001);
+  }
+  const distance = motion.way, age = motion.age;
+  air.wind = 0;
+  motion.step(5);
+  assert.deepEqual([motion.way, motion.age], [distance, age]);
+  air.wind = .2;
+  for (const mode of ['manual', 'auto', 'cycle']) {
+    const before = [motion.way, motion.deck, motion.age];
+    air.timeMode = mode;
+    assert.deepEqual([motion.way, motion.deck, motion.age], before);
+    motion.step(120);
+    const travel = mode === 'cycle' ? 144 : 24;
+    assert.ok(Math.abs(motion.way - before[0] - travel) < .001);
+    assert.ok(Math.abs(motion.deck - before[1] - travel) < .001);
+    assert.ok(Math.abs(motion.age - before[2] - (mode === 'cycle' ? firstAge : 48)) < .001);
+  }
   for (const [wind, waves] of [[1, 1], [0, 0], [.4, 1.7], [2, 2]]) {
     const own = {...defaults, weather: 'sunny', wind, waves}, {now, leap, step} = climate(own);
     let before;
@@ -136,7 +164,8 @@ async function check({browser, url, out, json}) {
   // Mean brightness 0..255 of parts [x, y, width, height] of a moment, or how much they differ
   // from another moment. from: a moment before it, so that the scene begins anew. Without a time nothing is
   // moved. weights of red, green and blue: [-1, 0, 1] gives how far from grey the parts are.
-  // Read in the task that drew the picture.
+  // With a fifth coordinate, compare the change in each row with its reflection about
+  // that horizon. Remove the mean of each row so a change in ambient light cannot pass.
   const look = (parts, one, other, weights = [1 / 3, 1 / 3, 1 / 3]) => page.evaluate(([parts, moments, [red, green, blue]]) => {
     const copy = document.createElement('canvas'), scene = document.getElementById('scene');
     const w = copy.width = 640, h = copy.height = 360, context = copy.getContext('2d', {willReadFrequently: true});
@@ -148,12 +177,32 @@ async function check({browser, url, out, json}) {
       const {data} = context.getImageData(0, 0, w, h);
       return Float32Array.from({length: w * h}, (_, i) => red * data[4 * i] + green * data[4 * i + 1] + blue * data[4 * i + 2]);
     });
-    return parts.map(([x, y, width, height]) => {
-      let sum = 0, count = 0;
-      for (let j = Math.floor(y * h); j < (y + height) * h; j++) for (let i = Math.floor(x * w); i < (x + width) * w; i++, count++) {
-        sum += Math.abs(a[j * w + i] - (b ? b[j * w + i] : 0));
+    const change = i => Math.abs(a[i] - (b ? b[i] : 0));
+    return parts.map(([x, y, width, height, horizon]) => {
+      let sum = 0, count = 0, sky = 0, water = 0, both = 0;
+      for (let j = Math.floor(y * h); j < (y + height) * h; j++) {
+        let top = 0, bottom = 0, n = 0;
+        const reflected = Math.round(2 * horizon * h - 1 - j);
+        for (let i = Math.floor(x * w); i < (x + width) * w; i++) {
+          const value = change(j * w + i);
+          sum += value;
+          count++;
+          if (!horizon) continue;
+          const mirror = change(reflected * w + i);
+          top += value;
+          bottom += mirror;
+          sky += value * value;
+          water += mirror * mirror;
+          both += value * mirror;
+          n++;
+        }
+        if (horizon) {
+          sky -= top * top / n;
+          water -= bottom * bottom / n;
+          both -= top * bottom / n;
+        }
       }
-      return sum / count;
+      return horizon ? both / Math.sqrt(sky * water) : sum / count;
     });
   }, [parts, other ? [one, other] : [one], weights]);
   const whole = [0, 0, 1, 1], normal = {...defaults, timeMode: 'manual', quality: 'high', weather: 'sunny'};
@@ -171,19 +220,21 @@ async function check({browser, url, out, json}) {
       assert.ok(change < 1.5, `${mode}: light jumps between sun and moon at ${after}: ${change}`);
     }
 
-    // The water mirrors the sun no longer than it is seen: at 18:20 it has just set. A single wave or its foam
-    // may lie in so narrow a column, so this is the mean of several moments. While the sun is up its path is there.
-    const shine = async hour => {
-      const [middle] = place(heavens(hour).sun.to), moments = [9, 14, 19, 24, 29, 34];
+    // At 18:20 the solar disc has set. A bright bank can still reflect
+    // in the same column for 30 seconds. Average across two minutes of
+    // cloud motion at a fixed hour and also isolate the disc in clear air.
+    const shine = async (hour, clouds = 'some') => {
+      const [middle] = place(heavens(hour).sun.to);
+      const moments = Array.from({length: clouds === 'none' ? 6 : 24}, (_, i) => 9 + 5 * i);
       let sum = 0;
       for (const time of moments) {
-        const [under, left, right] = await look([0, -.05, .05].map(way => [middle + way - .005, .35, .01, .2]), {...at, hour, time});
+        const [under, left, right] = await look([0, -.05, .05].map(way => [middle + way - .005, .35, .01, .2]), {...at, hour, time, clouds});
         sum += under - (left + right) / 2;
       }
       return sum / moments.length;
     };
-    const shines = [await shine(17.5), await shine(18.333)];
-    assert.ok(shines[0] > 8 && shines[1] < 4, `${mode}: the sun on the water before and after it has set: ${shines}`);
+    const shines = [await shine(17.5), await shine(18.333), await shine(18.333, 'none')];
+    assert.ok(shines[0] > 8 && shines[1] < 4 && shines[2] < 4, `${mode}: the sun on the water before and after it has set: ${shines}`);
 
     // The disc and its path on the water stand in one line, brighter than their surroundings.
     for (const [hour, sky_] of [[17], [22.5], [20, {moon: 'full', sunrise: 0}], [6.8, {sunrise: 0}]]) {
@@ -197,6 +248,28 @@ async function check({browser, url, out, json}) {
     const cover = [];
     for (const clouds of choices.clouds) cover.push((await look([[0, 0, .6, .33]], {...at, hour: 12, clouds}))[0]);
     assert.ok(cover.every((white, k) => !k || white > cover[k - 1] + 1), `${mode}, amount of clouds: ${cover}`);
+
+    // At rest a cloud has a twin below the horizon.
+    const cloud = {...at, hour: 12, wind: 0, waves: 0, clouds: 'some', from: 60};
+    const [match, reflected] = await look([[.02, .07, .56, .21, view.horizon / view.height], [.02, .40, .56, .20]],
+      cloud, {...cloud, clouds: 'none'});
+    assert.ok(match > .3 && reflected > 1, `${mode}, cloud reflections: ${[match, reflected]}`);
+    // A few seconds at ordinary speed must show motion with a fixed sun and
+    // camera. At equal wind travel only the development of the clouds remains.
+    const patch = [[.02, .01, .56, .28]], windy = {...cloud, clouds: 'many', wind: 1, time: 10};
+    const fast = {...windy, wind: 2};
+    const [moves] = await look(patch, windy, {...windy, time: 6});
+    const [wind] = await look(patch, windy, fast);
+    const [grows] = await look(patch, {...windy, time: 20}, fast);
+    assert.ok(moves > 1 && wind > 1 && grows > 1, `${mode}, motion, wind and growth: ${[moves, wind, grows]}`);
+
+    // Sample the same solar hour on successive accelerated days, including
+    // a week later. A moving sun alone must not count as changing clouds.
+    const cycle = {...at, timeMode: 'cycle', hour: 11, wind: .2, time: 5, from: 60};
+    for (const days of [1, 7]) {
+      const [different] = await look(patch, cycle, {...cycle, time: cycle.time + 120 * days});
+      assert.ok(different > 3, `${mode}, repeated clouds after ${days} days: ${different}`);
+    }
 
     // Every weather is drawn. A storm has a darker sky, nearly without blue. No lightning at this moment.
     const palm = [.72, .03, .27, .3], surf = [.05, .55, .6, .17], sand = [.03, .9, .3, .09];
@@ -228,17 +301,24 @@ async function check({browser, url, out, json}) {
     assert.ok(calm < .15, `${mode}: moves without wind and waves: ${calm}`);
 
     // Two pauses, of the user and of the host. The chosen frame rate is an upper limit.
-    await configure({...normal, mode, quality: 'eco', fps: 15});
+    await configure({...normal, mode, quality: 'eco', hour: 11, clouds: 'many', fps: 15});
+    await lively({timeMode: choices.timeMode.indexOf('cycle'), wind: 20});
+    await seek(3.5);
     await page.evaluate(() => { beachWallpaper.pause(false); wallpaperPropertyListener.setPaused(true); });
     assert.equal((await stats()).paused, true);
     await page.evaluate(() => wallpaperPropertyListener.setPaused(false));
     const start = await stats();
+    assert.deepEqual([start.settings.wind, start.settings.timeMode], [.2, 'cycle']);
     await page.waitForTimeout(3000);
     await page.evaluate(() => beachWallpaper.pause(true));
     const end = await stats();
     assert.ok(end.time > start.time && end.frames > start.frames + 5 && end.frames < start.frames + 50, `${mode}: ${end.frames - start.frames} frames in 3 s`);
     await page.waitForTimeout(300);
     assert.deepEqual([(await stats()).time, (await stats()).frames], [end.time, end.frames], mode + ': paused scene must not be drawn');
+    // Capture the last live frame before seeking back. Still renders at two
+    // different timestamps alone cannot detect a stalled animation loop.
+    const [live] = await look(patch, {}, {time: start.time});
+    assert.ok(live > 1, `${mode}, 20% wind during accelerated playback: ${live}`);
 
     // The cheaper picture shows the same shore.
     const [usual] = await look([whole], {...at, hour: 12});

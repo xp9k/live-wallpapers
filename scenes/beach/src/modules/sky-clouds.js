@@ -13,6 +13,11 @@ const side=1024,cell=tile/side
 // streets: how many rows of clouds, from none to a nearly covered sky. More of them leave the first
 // ones where they are.
 export function population(streets){
+  if(!streets){
+    const empty=new T.DataTexture(new Uint8Array(4),1,1)
+    empty.needsUpdate=true
+    return empty
+  }
   let seed=77411
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const bell=()=>(random()+random()+random()-1.5)*.8165
@@ -36,7 +41,7 @@ export function population(streets){
     const put=(a,b,own,high)=>dome(x+a*Math.cos(lean)-b*Math.sin(lean),z+a*Math.sin(lean)+b*Math.cos(lean),own,high)
     for(let i=0;i<parts;i++){
       const a=bell()*r*2,b=bell()*r*.9,away=Math.hypot(a/2,b/.9)/r,own=r*(.6-.28*away+.22*random())
-      put(a,b,own,own*tall*(1.5-.95*away+.45*random()))
+      put(a,b,own,own*tall*Math.max(.18,1.65-.95*away+.45*random()))
     }
     for(let i=0;i<parts*.5;i++){
       const a=bell()*r*3.6,b=bell()*r*2.2,own=60+random()*Math.min(110,r*.4)

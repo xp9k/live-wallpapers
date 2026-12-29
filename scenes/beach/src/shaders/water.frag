@@ -96,7 +96,7 @@ void main(){
     tilt.zw+=wrinkle.zw*face*2.5;
   }
   // What no picture holds: the finest ripples.
-  vec2 rough=tilt.zw+min(uneven,vec2(.03))+(.00006+.0011*min(breeze.x,2.)*smoothstep(.01,.12,depth)+.0011*sheet+.004*weather.z);
+  vec2 rough=tilt.zw+min(uneven,vec2(.03))+(.000008+.0011*min(breeze.x,2.)*smoothstep(.01,.12,depth)+.0011*sheet+.004*weather.z);
 #ifdef BREAKER
   // The ripples lie on the wave as it stands, also where it hangs over.
   vec2 ripple=(slope-smooth_)*(1.-.2*own);
@@ -128,8 +128,23 @@ void main(){
   vec3 r=reflect(-v,facing);
   float up=r.y;
   r.y=abs(r.y)+.002;
-  float lod=log2(1.+1.6*sqrt(rough.x+rough.y)*float(textureSize(skyMap,0).x)/6.2832);
-  vec3 sky=skyAt(normalize(r),lod)*mix(.55,1.,smoothstep(-.12,.02,up));
+  // At grazing angles a pixel sees a tall, narrow patch of sky. Integrate along
+  // elevation with three taps instead of blurring clouds as much across the water.
+  // The lower facets reflect more light (Fresnel) than the steeper ones.
+  r=normalize(r);
+  float radius=sqrt(rough.x+rough.y),width_=mix(.64,1.12,smoothstep(.05,.70,r.y));
+  float lod=log2(1.+width_*radius*float(textureSize(skyMap,0).x)/6.2832);
+  vec3 sky=skyAt(r,lod);
+  if(sigma>.008&&r.y<.72){
+    float spread=1.16*sigma;
+    vec3 arc=vec3(-r.x*r.y,1.-r.y*r.y,-r.z*r.y)*spread;
+    vec3 lower=normalize(r-arc);
+    // At the horizon the next crest screens the lowest rays.
+    float visible=smoothstep(.0,spread*.8,lower.y);
+    vec3 sides=mix(skyAt(normalize(r+arc),lod),skyAt(lower,lod),.62*visible);
+    sky=mix(sky,sides,.56*smoothstep(.008,.04,sigma)*(1.-smoothstep(.35,.72,r.y)));
+  }
+  sky*=mix(.55,1.,smoothstep(-.12,.02,up));
 
   // What throws the shade stands in the mirror too: leaves instead of blue sky. Foam and floor see less sky there.
   float under=mix(palmLight(p),1.,weather.x),shade=cloudLight(p)*under,roof=palmOpen(p);

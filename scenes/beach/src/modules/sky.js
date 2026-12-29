@@ -3,7 +3,8 @@ import {pass} from './shared.js'
 import {skyField} from './sky-field.js'
 import {weatherField} from './weather-field.js'
 import {lamp,air,through} from './light.js'
-import {airflow,heading} from './wind.js'
+import {airflow} from './wind.js'
+import {cloudWind} from './cloud-motion.js'
 import {population,volumes,tile} from './sky-clouds.js'
 import vertex from '../shaders/sky.screen.vert'
 import airCode from '../shaders/sky.air.glsl'
@@ -33,24 +34,21 @@ const levels={
   high:{size:.85,steps:{VIEW_STEPS:180,LIGHT_STEPS:5,DECK:10},around:768,shade:192},
   ultra:{size:1,steps:{VIEW_STEPS:240,LIGHT_STEPS:6,DECK:14},around:1024,shade:256}
 }
-// How much of the sky is covered: rows of cumulus, metres that they are taller, how free the low
-// sun is of them, share and thickness of the ice clouds.
-const covers={none:[0,0,1,0,0],few:[8,-60,1,-.12,.8],some:[19,0,1,0,1],many:[44,60,.5,.1,1.15],most:[95,140,.15,.2,1.3]}
-// Metres a second in a usual wind: the clouds, the rise of their billows, the ice clouds.
-const speed=11,rise=1.1,iceSpeed=26
+// Rows of cumulus, extra height in metres, density, extent and thickness of the high veils.
+const covers={none:[0,0,0,0,0],few:[8,-75,.78,-.12,.8],some:[26,0,1,0,1],many:[44,55,1.14,.1,1.15],most:[95,140,1.26,.2,1.3]}
 // Where the clouds and the ice clouds are at the start: a pleasant sky, the beach in the sun.
 const start=[19140,505],startHigh=[185e3,163e3]
 
 // Three pictures of the clouds. Two are shown, the older one passes into the newer one; the third
 // is drawn meanwhile, strip by strip, for the moment when it will take over.
-function reel(renderer,material,uniforms,options){
+function reel(renderer,material,uniforms,interval,options){
   const all=[0,1,2].map(()=>{
     const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false,count:2,...options})
     // The distance needs one number only.
     target.textures[1].format=T.RedFormat
     return {target,time:0,light:null}
   })
-  let [old,next,coming]=all,begun=0,built=0,span=1.6
+  let [old,next,coming]=all,begun=0,built=0,span=0
   // Every strip of a picture has the same light, also when the hour runs.
   function strip(till,place){
     const {target,time,light}=coming,from=Math.round(built*target.width),to=Math.round(till*target.width)
@@ -95,14 +93,17 @@ function reel(renderer,material,uniforms,options){
       if(share<1)return
       old=next=coming
       begun=time
+      span=interval/2
       wait(begun+2*span,snapshot)
     },
-    run(time,snapshot,place,length){
+    run(time,snapshot,place,quick){
       while(time>=begun+span){
         strip(1,place)
         old=next;next=coming;begun+=span
-        span=length
-        wait(next.time+span,snapshot)
+        // The next picture already has a date. Keep it even if the user's
+        // clock has changed speed while this picture was being built.
+        span=next.time-begun
+        wait(next.time+(quick?.5:interval),snapshot)
       }
       // Forty strips are enough: fewer calls than frames would make uneven frames.
       strip(Math.max(built,Math.ceil((time-begun)/span*40)/40),place)
@@ -117,7 +118,7 @@ function reel(renderer,material,uniforms,options){
 }
 
 export async function sky(world){
-  const {renderer,camera,light:{now},settings,weather:mood}=world
+  const {renderer,camera,light:{now},settings,weather:mood,motion}=world
   const [ice,where,moon]=await Promise.all([world.texture(threads,{color:false}),world.texture(patches,{color:false}),
     world.texture(moonFace,{color:false,repeat:false})])
   const target=(w,h,more)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false,...more}),wrap={wrapS:T.RepeatWrapping}
@@ -132,9 +133,9 @@ export async function sky(world){
     skyClear:{value:clear.textures[0]},skySunHaze:{value:clear.textures[1]},skyMoonHaze:{value:clear.textures[2]},
     skyWeather:{value:null},skyThreads:{value:ice},skyPatches:{value:where},skyMoon:{value:moon},skyPixel:{value:.001},
     ...own('skyNoise skyFine skyOld skyOldFar skyNew skyNewFar',()=>null),
-    ...own('sunLight moonLight skyDrift skyLampHigh skyLampLow skyIceSun skyIceMoon skyAbove skyBelow',()=>new T.Vector3()),
+    ...own('sunLight moonLight skyDrift skyFlow skySpeed skyLampHigh skyLampLow skyIceSun skyIceMoon skyAbove skyBelow',()=>new T.Vector3()),
     deckLight:{value:world.deckLight},deckMap:{value:grey.texture},
-    ...own('skyWindow skyAge skyCover',()=>new T.Vector4()),...own('skyHigh skySpeed skyGains skyStarlight',()=>new T.Vector2()),
+    ...own('skyWindow skyAge skyCover skyHigh',()=>new T.Vector4()),...own('skyPatch skyGains skyStarlight',()=>new T.Vector2()),
     ...own('skyToWorld skyFromWorld',()=>new T.Matrix4()),skyStars:{value:new T.Matrix3()},
     ...airflow.uniforms,...lamp.uniforms,...weatherField.uniforms,...field
   }
@@ -144,12 +145,12 @@ export async function sky(world){
     glslVersion:T.GLSL3,vertexShader:vertex,fragmentShader,uniforms,depthTest:false,depthWrite:false,...more})
   const paint={pass:make(airCode+passCode),again:make(head+againCode),clear:make(head+clearCode,{defines:{STEPS:40}}),
     picture:make(head+clouds+pictureCode),around:make(head+clouds+aroundCode),join:make(head+seen+joinCode),
-    shade:make(head+clouds+shadeCode),gather:make(head+gatherCode),open:make(head+lookCode+openCode),deck:make(head+deckCode),
+    shade:make(head+clouds+iceCode+shadeCode),gather:make(head+gatherCode),open:make(head+lookCode+openCode),deck:make(head+deckCode),
     // At the far end: everything else hides the sky.
     show:make(head+seen+showCode,{vertexShader:vertex.replace('0.,1.)','1.,1.)'),depthTest:true})}
   pass(renderer,paint.pass,passing)
   pass(renderer,paint.again,again)
-  const pictures=reel(renderer,paint.picture,uniforms),around=reel(renderer,paint.around,uniforms,wrap)
+  const pictures=reel(renderer,paint.picture,uniforms,.65),around=reel(renderer,paint.around,uniforms,1.3,wrap)
   field.skyMap.value=joined.texture
   field.cloudShade.value=shade.texture
 
@@ -158,28 +159,23 @@ export async function sky(world){
   object.renderOrder=10
 
   let level,fresh=false,width=1,height=1
-  // Under a closed deck the clouds sleep: their own clock stands still. Before it breaks up new pictures
-  // of them are drawn in small pieces. awake: how much of these is ready, 0..1.
+  // Under a closed deck only the motion clock runs. Prepare a single view
+  // for the instant when it clears. awake: how much is ready, 0..1.
   // met: the video card has drawn some of them with these programs.
-  let own_=0,awake=0,met=false
+  let awake=0,met=false
   const shut=()=>mood.level>=1
-  // The way of the clouds is counted, so that a new setting of the wind does not move them at once.
-  const way=new T.Vector3(),high=new T.Vector2()
-  function blow(dt){
-    const {wind}=settings
-    way.x+=heading[0]*speed*wind*dt
-    way.y+=rise*Math.min(1,wind)*dt
-    way.z+=heading[1]*speed*wind*dt
-    high.x+=.75*iceSpeed*wind*dt
-    high.y+=.66*iceSpeed*wind*dt
-  }
   // Puts the clouds where they are at a moment. The map and the noise repeat after a tile.
   function place(time){
-    const {wind}=settings,ahead=time-own_,turn=v=>v-Math.floor(v/tile)*tile
-    uniforms.skyDrift.value.set(turn(start[0]+way.x+heading[0]*speed*wind*ahead),turn(way.y+rise*Math.min(1,wind)*ahead),
-      turn(start[1]+way.z+heading[1]*speed*wind*ahead))
-    uniforms.skySpeed.value.set(heading[0]*speed*wind,heading[1]*speed*wind)
-    uniforms.skyHigh.value.set(startHigh[0]+high.x,startHigh[1]+high.y)
+    const {speed,growth}=motion,ahead=time-world.time,way=motion.way+speed*ahead,life=motion.age+growth*ahead
+    const [x,z]=cloudWind
+    uniforms.skyDrift.value.set((start[0]+x*way)%tile,10*life%tile,(start[1]+z*way)%tile)
+    // Phase of the moisture supply, uplift of the outer curls and shear aloft.
+    uniforms.skyFlow.value.set(17*life%2560,5*life%tile,7*way%tile)
+    uniforms.skySpeed.value.set(x*speed,6*growth,z*speed)
+    const hx=startHigh[0]+36*way,hz=startHigh[1]+19*way
+    uniforms.skyHigh.value.set((startHigh[0]+23*way)/52000%1,(startHigh[1]+8*way)/52000%1,
+      (.8*hx-.6*hz)/131000%1,(.6*hx+.8*hz)/131000%1)
+    uniforms.skyPatch.value.set(hx/230000%1,hz/230000%1)
   }
   // Light of a body at a height above the sea, from the same air as the panorama.
   function lampAt(out,body,height){
@@ -254,17 +250,16 @@ export async function sky(world){
     const gl=renderer.getContext()
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
   }
-  const shaded=new T.Vector2()
-  let shadeTime=0,joinTime=0,gatherTime=0
+  let shaded=0,shadeTime=0,joinTime=0,gatherTime=0
   function shadow(){
-    place(own_)
+    place(world.time)
     pass(renderer,paint.shade,shade)
-    shaded.set(way.x,way.z)
+    shaded=motion.way
     shadeTime=world.time
   }
   function join(){
-    place(own_)
-    if(!shut())around.show(own_,now.exposure)
+    place(world.time)
+    if(!shut())around.show(world.time,now.exposure)
     // The panorama lasts longer than a flash of lightning: it is drawn without it.
     const {w}=flash
     flash.w=0
@@ -277,11 +272,11 @@ export async function sky(world){
     waiting=false
     shadow()
     for(let i=0;i<2;i++){
-      around.whole(own_,snapshot,place)
+      around.whole(world.time,snapshot,place)
       join()
       gather(true)
     }
-    pictures.whole(own_,snapshot,place)
+    pictures.whole(world.time,snapshot,place)
     gatherTime=world.time
     fresh=met=true
     awake=1
@@ -295,7 +290,7 @@ export async function sky(world){
       for(let i=0;i<2;i++){join();gather(true)}
       if(!met){
         // The first look at the clouds makes the driver think for long. Better now than when the sky clears up.
-        for(const one of [pictures,around]){one.begin(own_,snapshot);one.fill(.02,own_,snapshot,place)}
+        for(const one of [pictures,around]){one.begin(time,snapshot);one.fill(.02,time,snapshot,place)}
         shadow()
         met=true
       }
@@ -305,13 +300,14 @@ export async function sky(world){
     spread()
     if(mood.goal>=1)awake=0
     else if(awake<1&&passed>0){
-      if(!awake)for(const one of [pictures,around])one.begin(own_,snapshot)
-      awake=Math.min(1,awake+passed/2.4)
-      for(const one of [pictures,around])one.fill(awake,own_,snapshot,place)
+      const duration=2.4
+      if(!awake)for(const one of [pictures,around])one.begin(time+duration-passed,snapshot)
+      awake=Math.min(1,awake+passed/duration)
+      for(const one of [pictures,around])one.fill(awake,time,snapshot,place)
       if(awake===1)shadow()
     }
-    if(often||time-joinTime>.4)join()
-    if(often||time-gatherTime>1){gather(false);gatherTime=time}
+    if(time-joinTime>=(often?1/15:.1))join()
+    if(time-gatherTime>=(often?.20:1)){gather(false);gatherTime=time}
   }
 
   // The part of the screen above the horizon, a little wider: clouds come in from the sides.
@@ -359,20 +355,13 @@ export async function sky(world){
       fresh=false
     },
     resize(w,h){width=w;height=h},
-    step(t,dt){if(!shut()){blow(dt);own_+=dt}},
     // Programs that this weather does not need, see warm.js.
     spare:()=>['deck','picture','around','shade','gather','open'].map(name=>[paint[name],grey]),
     // The deck may break up when the clouds behind it are ready.
     get ready(){return awake===1},
-    seek(t){
-      own_=t
-      way.set(0,0,0)
-      high.set(0,0)
-      blow(t)
-      fresh=false
-    },
+    seek(){fresh=false},
     draw(){
-      const {time,hour}=world,passed=time-timeBefore,turned=Math.abs(hour-hourBefore),path=settings.sunrise+settings.moon
+      const {time,hour}=world,passed=time-timeBefore,turned=Math.abs(hour-hourBefore),path=settings.sunrise+settings.moon+settings.timeMode
       // The accelerated day moves the hour with the clock. Any other change is a leap.
       if(passed<0||turned>(passed>0?.012+passed*.24:.0005)&&turned<23.5||windBefore!==settings.wind||pathBefore!==path)fresh=false
       const quick=passed>0&&turned/passed>.01
@@ -389,17 +378,21 @@ export async function sky(world){
       else if(!fresh||awake<1)whole()
       else{
         spread()
-        if(passed>0){
-          pictures.run(own_,snapshot,place,quick?.5:1.6)
-          around.run(own_,snapshot,place,quick?.6:3.2)
+        // The empty targets already transmit the whole sky. No strips or
+        // shadows to redraw until the user actually adds clouds again.
+        if(passed>0&&covered!=='none'){
+          pictures.run(time,snapshot,place,quick)
+          around.run(time,snapshot,place,quick)
         }
-        if(quick||time-shadeTime>.8)shadow()
-        if(often||time-joinTime>.2)join()
-        if(often||time-gatherTime>1){gather(false);gatherTime=time}
+        // Moving the shadow between updates is cheap. The two-minute day
+        // does not need a full ray march and a GPU readback every frame.
+        if(covered!=='none'&&time-shadeTime>=(quick?.10:.23))shadow()
+        if(time-joinTime>=(often?1/15:.10))join()
+        if(time-gatherTime>=(often?.20:1)){gather(false);gatherTime=time}
       }
-      field.skyShadeMove.value.set(way.x-shaded.x,way.z-shaded.y)
-      place(own_)
-      if(!shut())pictures.show(own_,now.exposure)
+      field.skyShadeMove.value.set(cloudWind[0],cloudWind[1]).multiplyScalar(motion.way-shaded)
+      place(time)
+      if(!shut())pictures.show(time,now.exposure)
       if(mood.cover>0)pass(renderer,paint.deck,grey)
     },
     dispose(){

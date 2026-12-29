@@ -80,13 +80,23 @@ vec3 ripples(vec2 q,float depth,vec2 foot){
   }
   return sum;
 }
-// Patches of cloud shadow that travel over sea and beach.
+// Project the point towards the lamp onto the cloud base. At low sun the
+// very same gaps that reveal its disc draw the glitter path across the sea.
 float cloudLight(vec2 q){
-  if(toLamp.y<.09)return 1.;
-  vec2 p=vec2(q.x,q.y)+vec2(toLamp.x,-toLamp.z)/toLamp.y*900.+strength.zw;
-  float a=textureLod(cloudMap,p/2900.,4.6).b*.62+textureLod(cloudMap,p.yx/1300.+.3,3.4).b*.38;
-  float shade=smoothstep(.54,.70,a+.6*(.5-cloudCover.x))*smoothstep(.09,.24,toLamp.y);
-  return 1.-shade*mix(.38,.68,smoothstep(30.,140.,q.y));
+  float light=veil();
+  if(cloudCover.y>0.&&toLamp.y>0.&&weather.x<1.){
+    vec3 ray=toLamp+vec3(q.x,0.,-q.y)*(toLamp.y/900.);
+    // Only an estimate of overhead cover is needed outside the picture.
+    float outside=1.;
+    if(toLamp.y>.09){
+      vec2 p=q+vec2(toLamp.x,-toLamp.z)/toLamp.y*900.+strength.zw;
+      float a=textureLod(cloudMap,p/2900.,4.6).b*.62+textureLod(cloudMap,p.yx/1300.+.3,3.4).b*.38;
+      float shade=smoothstep(.54,.70,a+.6*(.5-cloudCover.x))*smoothstep(.09,.24,toLamp.y);
+      outside-=shade*mix(.38,.68,smoothstep(30.,140.,q.y));
+    }
+    light=discThrough(ray,outside);
+  }
+  return light;
 }
 // The shadow of the palm: its own picture, turned to face the lamp and thrown on the ground.
 float trunkLine(float row){return 2318.+197.*pow(clamp((row-505.)/695.,0.,1.),1.35);}
@@ -234,7 +244,7 @@ vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
     vec2 tilt=(textureLod(waveMap,q/1.9+.1,2.).rg-.502)*.06*(1.-.6*film)+rainRings(q,sqrt(foot.x*foot.y))*film*.5;
     vec3 r=reflect(v,normalize(vec3(-tilt.x,1.,tilt.y)));
     r.y=abs(r.y)+.25*sqrt(rough);
-    c=mix(c,dome(normalize(r)),min(1.,f*(1.+1.4*weather.w))*wet*mix(.55,1.,film)*open);
+    c=mix(c,dome(normalize(r),.85*sqrt(rough)),min(1.,f*(1.+1.4*weather.w))*wet*mix(.55,1.,film)*open);
     c+=sparkle(v,tilt,rough,30.)*wet*wet*mix(.05,.8,film)*shade;
   }
   return c;
@@ -292,7 +302,7 @@ void main(){
   float height=eyeHeight-down*s;
   vec3 p=vec3(q.x,height,-s);
   vec2 foot=vec2(s,s*s/eyeHeight)*grain/1836.;
-  float shade=cloudLight(q)*veil(),floor_=bed(p.xz);
+  float shade=cloudLight(q),floor_=bed(p.xz);
   // A lamp behind the viewer throws the shadow far out over the water.
   if(s<16.||toLamp.z>0.&&s<140.)shade*=palmLight(p);
 
@@ -343,14 +353,14 @@ void main(){
     float hide=slope.y+.62*down;
     slope.y=.5*(hide+sqrt(hide*hide+.09*down*down))-.62*down;
     // Broken water is rough.
-    float rough=wave.z+.0009*strength.x+.02*state.y+.0002+.003*smoothstep(25.,300.,s)+.006*weather.z;
+    float rough=wave.z+.0009*strength.x+.02*state.y+.000012+.003*smoothstep(25.,300.,s)*min(1.,strength.x)+.006*weather.z;
     vec3 n=normalize(vec3(-slope.x,1.,slope.y));
     float cosine=max(.0,-dot(v,n)),spread=sqrt(rough);
     cosine=sqrt(cosine*cosine+.35*rough);
     float f=.02+.98*pow(1.-min(1.,cosine),5.*exp(-2.69*spread))/(1.+22.7*pow(spread,1.5));
     vec3 r=reflect(v,n);
     r.y=abs(r.y)+.75*spread;
-    vec3 mirror=dome(normalize(r));
+    vec3 mirror=dome(normalize(r),.72*spread);
 
     // Clear water over sand: the light goes down and up again and loses its red first.
     // Into the steep face of a wave one looks along it, not down.
@@ -479,7 +489,7 @@ void main(){
   }
   // Air before the far sea. The horizon stays a line.
   float far=1.-exp(-s/16000.);
-  vec3 rim=dome(vec3(v.x,.012,v.z));
+  vec3 rim=dome(vec3(v.x,.012,v.z),.012);
   c=mix(c,rim,far*.85);
   c=mix(rim,c,rainPass(s,vec2(side,-1.)));
   c+=glare(v)*.8;

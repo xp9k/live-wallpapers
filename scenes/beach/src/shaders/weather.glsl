@@ -1,19 +1,24 @@
 // The grey deck of bad weather, lightning and the haze of rain, the same in both versions of the scene.
 // Lengths are metres.
 uniform vec4 weather;    // share of the sky that is covered, thickness of the deck, rain, wetness of the ground: 0..1
-uniform vec4 weatherWay; // way of the deck to the right and towards the viewer, of its rags, clock of the rain
+uniform vec4 weatherWay; // rim, rain shafts, unused, clock of the rain
+uniform vec4 deckFlow[5]; // two tile offsets per vector, including shear
 uniform vec4 weatherFlash; // unit vector to the lightning, its power
 uniform vec3 weatherSpot;  // its place to the right and towards the viewer, how far it lights the clouds
 const vec3 flashTint=vec3(.70,.82,1.);
 const mat2 deckTurn=mat2(.829,.559,-.559,.829);
 // How far the base hangs down at a place, 0..1. rough: size of the footprint of a pixel there.
 float deckBase(vec2 q,float rough){
-  vec2 bend=vec2(textureLod(cloudMap,q/23000.+.31,5.).b,textureLod(cloudMap,q/19000.+.77,5.).b)-.5,p=deckTurn*q+bend*3400.;
-  float big=textureLod(cloudMap,p/19000.,max(3.6,log2(rough/37.))).b;
-  float lump=textureLod(cloudMap,p.yx/7600.+vec2(.13,.57),max(3.,log2(rough/15.))).r;
-  float knob=textureLod(cloudMap,p/3300.+vec2(.71,.22),max(2.4,log2(rough/6.4))).r;
-  float torn=textureLod(cloudMap,p.yx/2100.+vec2(.05,.63),max(2.4,log2(rough/4.1))).b;
-  return smoothstep(.14,.86,big*.36+lump*.36+knob*.17+torn*.11);
+  // The upper layer travels across the lower current. Where they meet,
+  // lobes deepen and break up at the bottom of the deck.
+  vec2 bend=vec2(textureLod(cloudMap,q/23000.-deckFlow[0].xy+.31,5.).b,textureLod(cloudMap,q/19000.-deckFlow[0].zw+.77,5.).b)-.5;
+  vec2 p=deckTurn*q+bend*3400.;
+  float big=textureLod(cloudMap,p/19000.-deckFlow[1].xy,max(3.6,log2(rough/37.))).b;
+  float lump=textureLod(cloudMap,p.yx/7600.-deckFlow[1].zw+vec2(.13,.57),max(3.,log2(rough/15.))).r;
+  // The smaller curls ride a faster current below the main deck.
+  float knob=textureLod(cloudMap,p/3300.-deckFlow[2].xy+vec2(.71,.22),max(2.4,log2(rough/6.4))).r;
+  float torn=textureLod(cloudMap,p.yx/2100.-deckFlow[2].zw+vec2(.05,.63),max(2.4,log2(rough/4.1))).b;
+  return smoothstep(.18,.82,big*.30+lump*.35+knob*.20+torn*.15);
 }
 // Curtains of rain that cross the view with the wind, near ones faster: how thick they are, 0..1. way: to the right and
 // up, in shares of the distance. They hang as aslant as the drops fall.
@@ -26,7 +31,7 @@ float rainSheet(vec2 way){
 vec3 rainGlow(vec3 d){return flashTint*weatherFlash.w*(.05+.26*exp(-16.*(1.-dot(d,weatherFlash.xyz))));}
 // Light of the sky under the deck at its rim, where rain and distance hide everything.
 vec3 deckRim(vec3 d,vec3 light){
-  float a=d.x/max(.2,length(d.xz))*.5,uneven=textureLod(cloudMap,vec2(a*.35-weatherWay.x/60000.,.37),4.).b-.5;
+  float a=d.x/max(.2,length(d.xz))*.5,uneven=textureLod(cloudMap,vec2(a*.35-weatherWay.x,.37),4.).b-.5;
   float sheet=weather.z>0.?rainSheet(d.xy/max(.2,-d.z))-.45:0.;
   return light*(mix(1.,.60,weather.y)+.20*uneven*weather.y-.14*sheet*weather.z);
 }
@@ -37,12 +42,12 @@ vec4 deck(vec3 d,vec3 light,float pixel,vec2 at){
   float far=2.*high/(up+sqrt(up*up+2.*high/6360e3)),near=far*(1.-deep/high);
   vec2 way=d.xz;
   float rough=pixel*far/sqrt(up),part=(far-near)/float(DECK),open=1.,here=0.,bright=0.,base=0.;
-  float wide=textureLod(cloudMap,(way*mix(near,far,.4)-weatherWay.xy)/47000.+vec2(.4,.1),4.).b,before=-1.,past=0.;
+  float wide=textureLod(cloudMap,way*mix(near,far,.4)/47000.-deckFlow[4].xy+vec2(.4,.1),4.).b,before=-1.,past=0.;
   // The view climbs through hanging parts of the base: soft at their rims, thick and dark inside.
   // Looks that begin a little apart from pixel to pixel leave no steps in it.
   float shift=(fract(52.9829189*fract(dot(at,vec2(.06711056,.00583715))))-.5)*.7;
   for(int i=0;i<=DECK;i++){
-    float k=clamp((float(i)+shift)/float(DECK),0.,1.),t=mix(near,far,k),f=deckBase(way*t-weatherWay.xy,max(rough,part*.85)),in_=f-1.+k;
+    float k=clamp((float(i)+shift)/float(DECK),0.,1.),t=mix(near,far,k),f=deckBase(way*t,max(rough,part*.85)),in_=f-1.+k;
     // How much of the cloud lies on the way from the last look to this one.
     float a=min(before,in_),b=max(before,in_),deep_=b<=0.||i==0?0.:a>=0.?.5*(a+b):.5*b*b/(b-a);
     float middle=a>=0.||b<=0.?.5:in_>before?1.-.5*b/(b-a):.5*b/(b-a),own=mix(past,f,middle);
@@ -61,13 +66,21 @@ vec4 deck(vec3 d,vec3 light,float pixel,vec2 at){
   float dark=clamp(1.-bright,0.,1.);
   // A storm is darkest overhead, its far rim lets some light in.
   bright*=1.-.52*thick*thick*smoothstep(.03,.27,up);
-  vec3 c=light*bright*mix(vec3(1.),vec3(.87,.98,1.04),dark*thick);
+  // Diffuse illumination through the upper layer. Low lobes shade their neighbours
+  // on the side opposite the sun, even when its disc has disappeared.
+  vec2 sampleAt=way*here;
+  float nearby=deckBase(sampleAt+toLamp.xz*480.,max(rough,175.));
+  float relief=clamp(nearby-base,-.38,.38);
+  float lit=(1.-thick)*smoothstep(-.05,.26,toLamp.y);
+  bright*=1.+lit*(.72*relief+.24*(.55-wide))-.34*(base-.55);
+  vec3 c=light*bright*mix(vec3(1.),vec3(.84,.94,1.04),dark*(.5+.5*thick));
   // Rags of cloud below the base, faster than the deck.
   float low=(high-deep)*.7/up,small=pixel*low/sqrt(up);
-  vec2 r=way*low-weatherWay.zy*vec2(1.,1.35);
-  float rag=textureLod(cloudMap,r/7400.,max(1.8,log2(small/14.))).b*.62+textureLod(cloudMap,r.yx/2700.+.4,max(1.8,log2(small/5.3))).b*.38;
-  float torn=smoothstep(.56,.80,rag)*smoothstep(.2,.9,thick)*smoothstep(.02,.07,up);
-  c*=1.-.30*torn;
+  vec2 r=way*low;
+  float rag=textureLod(cloudMap,r/6400.-deckFlow[3].xy,max(1.8,log2(small/12.5))).b*.49
+    +textureLod(cloudMap,r.yx/2200.-deckFlow[3].zw+.4,max(1.8,log2(small/4.3))).b*.51;
+  float torn=smoothstep(.43,.78,rag+.2*(base-.5))*(.67+.33*smoothstep(.2,.9,thick))*smoothstep(.02,.10,up);
+  c*=1.-.41*torn;
   if(weatherFlash.w>0.){
     // Lightning shines from inside: thin places near it glow, the hanging ones stay dark before them.
     vec2 off=(way*here-weatherSpot.xy)/weatherSpot.z;
@@ -80,7 +93,7 @@ vec4 deck(vec3 d,vec3 light,float pixel,vec2 at){
   c=mix(deckRim(d,light)+rainGlow(d),c,seen);
   // Far showers hang from the base, seen while it does not rain here.
   // Each one is ragged at its sides and fades into the cloud that it falls from.
-  float aside=way.x/max(.2,-way.y)*.42-weatherWay.x/26000.+up*.3;
+  float aside=way.x/max(.2,-way.y)*.42-weatherWay.y+up*.3;
   float shaft=textureLod(cloudMap,vec2(aside,.83),4.6).b+.22*(textureLod(cloudMap,vec2(aside*3.7,.31+up*.6),3.).b-.5);
   c*=1.-.24*weather.z*smoothstep(.40,.95,shaft)*(1.-smoothstep(.02,.20,up+.10*(base-.5)))*smoothstep(.0,.03,up)*(1.-.7*weather.z);
   // Gaps close from the thin places last.
@@ -94,7 +107,7 @@ vec4 deckFrom(sampler2D map,vec2 at){
 }
 // The same without its relief, for mirrors on rough water. clear: what an open sky would send.
 vec3 deckMirror(vec3 d,vec3 light,vec3 clear){
-  float soft=textureLod(cloudMap,(d.xz*900./max(d.y,.06)-weatherWay.xy)/17000.,4.6).b;
+  float soft=textureLod(cloudMap,d.xz*900./max(d.y,.06)/17000.-deckFlow[4].zw,4.6).b;
   vec3 c=mix(deckRim(d,light),light*exp(-mix(.3,1.15,weather.y)*(.15+.8*soft)),smoothstep(0.,.3,d.y));
   c+=rainGlow(d)+flashTint*weatherFlash.w*.35*exp(-70.*(1.-dot(d,weatherFlash.xyz)));
   return mix(clear,c,smoothstep(.1,.85,weather.x));

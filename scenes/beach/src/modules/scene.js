@@ -15,6 +15,7 @@ import {sand} from './sand.js'
 import {palm} from './palm.js'
 import {rain} from './rain-part.js'
 import {climate} from './weather.js'
+import {cloudMotion} from './cloud-motion.js'
 import {weatherField,tell} from './weather-field.js'
 import clouds from '../assets/picture/clouds.webp'
 
@@ -40,7 +41,8 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
   const {now:weather,leap,step:change}=climate(settings)
   leap(0)
   // deckLight: radiance below a thin deck of grey clouds, worked out by the sky.
-  const world={renderer,scene,camera,frame,settings,light,film,weather,deckLight:new T.Vector3(),flash:weatherField.uniforms.weatherFlash.value,trunkX:()=>shore.uniforms.trunkX.value,hour:12,time:0,
+  const motion=cloudMotion(settings,weather)
+  const world={renderer,scene,camera,frame,settings,light,film,weather,motion,deckLight:new T.Vector3(),flash:weatherField.uniforms.weatherFlash.value,trunkX:()=>shore.uniforms.trunkX.value,hour:12,time:0,
     texture:async(url,{color=true,repeat=true}={})=>{
       const map=await new T.TextureLoader().loadAsync(url)
       if(color)map.colorSpace=T.SRGBColorSpace
@@ -62,8 +64,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
     live.push(part??{})
     await progress?.(live.length/names.length)
   }
-  // driven: seconds of wind so far, counted for the way of the deck.
-  let level,begun=false,driven=0
+  let level,begun=false
   const heaven=live[names.indexOf('sky')],warm=warming(renderer,camera,()=>live.flatMap(part=>part.spare?.()??[]))
   function clock(t){
     world.time=t
@@ -71,7 +72,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
   }
   function step(dt){
     change(world.time+dt,dt,heaven?.ready)
-    driven+=weather.wind*dt
+    motion.step(dt)
     clock(world.time+dt)
     for(const part of live)part.step?.(world.time,dt)
     warm.step()
@@ -92,7 +93,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
     world.hour=hour
     clock(world.time)
     light.daytime(hour,settings,weather)
-    tell(weatherField.uniforms,weather,driven,world.time,.55)
+    tell(weatherField.uniforms,weather,motion,world.time,.55)
     camera.updateMatrixWorld()
     for(const part of live)part.draw?.()
     film.draw(scene,camera,light.now)
@@ -104,7 +105,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
       if(!begun||t<world.time||t-world.time>1.5){
         begun=true
         leap(t)
-        driven=weather.wind*t
+        motion.seek(t)
         clock(t)
         for(const part of live)part.seek?.(t)
       }else while(world.time<t-1e-6)step(Math.min(1/60,t-world.time))
