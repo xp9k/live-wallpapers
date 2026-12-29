@@ -7,7 +7,7 @@ const path = require('node:path');
 const {defaults, choices, moons} = require('../src/modules/settings.js');
 const {heavens} = require('../src/modules/heavens.js');
 const {climate, kinds, chance, lightning} = require('../src/modules/weather.js');
-const {view, crop} = require('../src/modules/layout.js');
+const {view, crop, bed, picturePalm} = require('../src/modules/layout.js');
 const {cloudMotion, cloudWind} = require('../src/modules/cloud-motion.js');
 
 const id = 'org.xp9k.beach', pictures = ['thumbnail.jpg', 'preview.gif'];
@@ -17,6 +17,17 @@ const saved = ['wind Double 1', 'waves Double 1', 'light Double 1', 'quality Str
   'paused Bool false', 'autoPause Bool true'];
 // Where a body stands in the picture, in shares of its size.
 const place = ([x, y, z]) => [.5 - x / z * view.focal / view.width, (view.horizon + y / z * view.focal) / view.height];
+
+// The bark meets the photographed roots at (2513, 1200), even when a narrow
+// frame brings the palm farther into view. The mound must meet it there too.
+function checkPalm() {
+  for (const [width, height] of [[16, 9], [4, 3], [9, 16], [21, 9]]) {
+    const {shift, foot: [x, y, z]} = picturePalm(crop(width, height));
+    const [u, v] = place([x, y - view.eye[1], z]);
+    assert.ok(Math.abs(u * view.width - shift - 2513) < .01 && Math.abs(v * view.height - 1200) < .01
+      && Math.abs(y - bed(x, z, x, z)) < .00001, `Palm on the sand at ${width}:${height}`);
+  }
+}
 
 // The sun goes round on one circle and never turns back. It rises where the user wants it and sets on
 // the opposite side: at first over the sea in the picture, on a screen of any shape. The moon goes the
@@ -143,6 +154,7 @@ function checkWeather() {
 
 async function check({browser, url, out, json}) {
   checkSky();
+  checkPalm();
   checkWeather();
   const menu = json('LivelyProperties.json');
   assert.deepEqual(Object.keys(menu), ['mode', 'timeMode', 'hours', 'minutes', 'sunrise', 'moon', 'weather', 'clouds', 'wind', 'waves', 'light', 'quality',
@@ -214,6 +226,19 @@ async function check({browser, url, out, json}) {
     for (const hour of [0, 7, 12, 17, 22]) [hours[hour]] = await look([whole], {...at, hour});
     const text = mode + ' ' + JSON.stringify(hours);
     assert.ok(hours[12] > 80 && hours[12] < 190 && hours[0] > 4 && hours[0] < hours[12] * .45, 'Light by the hour: ' + text);
+    // At 07:30 the shadow crosses dry sand before reaching the sea. Use
+    // still water so a crest cannot change the contrast of the shadow.
+    const morning = {...at, time: 0, hour: 7.5, sunrise: 175, clouds: 'none', wind: 0, waves: 0};
+    const patchAt = (x, y, w, h) => [x / 640, y / 360, w / 640, h / 360];
+    if (mode === '3d') {
+      const across = (x, y) => [-14, 0, 14].map(dx => patchAt(x + dx, y, 10, 4));
+      const [a, sand, b, c, water, d] = await look([...across(503, 250), ...across(449, 226)], morning);
+      const land = (a + b) / 2 - sand, sea = (c + d) / 2 - water;
+      assert.ok(land > 12 && sea > 1 && sea < land, `Palm shadow from sand to sea: ${land}, ${sea}`);
+    } else {
+      const [above, base] = await look([patchAt(551, 265, 17, 5), patchAt(551, 277, 17, 5)], morning);
+      assert.ok(above > base + 15, `Shadow at the photographed roots: ${above}, ${base}`);
+    }
     // The lamp changes from the sun to the moon while both are down: nobody may see it.
     for (const [before, after] of [[5.39, 5.415], [18.585, 18.61]]) {
       const [change] = await look([whole], {...at, hour: before}, {...at, hour: after});

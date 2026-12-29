@@ -1,5 +1,6 @@
 import * as T from '../../../../build/libs/three/three.module.min.js'
 import {lamp} from './light.js'
+import {shore} from './layout.js'
 import {tall,stem} from './palm-shape.js'
 
 // The shadow of the palm for everything it can fall on. The map looks along the lamp and holds
@@ -9,17 +10,17 @@ const none=new T.DataTexture(new Uint8Array(4),1,1)
 none.needsUpdate=true
 const [side,,back]=stem(tall),number=v=>v.toFixed(3)
 export const palmShadow={
-  uniforms:{palmDepth:{value:none},palmToMap:{value:new T.Matrix4()},palmMap:{value:new T.Vector4(1,.01,0,1)},palmFoot:{value:new T.Vector3()}},
+  uniforms:{palmDepth:{value:none},palmToMap:{value:new T.Matrix4()},palmMap:{value:new T.Vector4(1,.01,0,1)}},
   glsl:`
 uniform sampler2D palmDepth;
 uniform mat4 palmToMap; // world to place on the map, 0..1, and depth in metres
 uniform vec4 palmMap;   // texels in a metre, width of the lamp as a slope, depth of the middle of the crown
-uniform vec3 palmFoot;
 const vec3 palmCrown=vec3(${number(side-.3)},${number(tall+.4)},${number(back)}); // its middle, from the foot
 const vec2 palmTaps[8]=vec2[](vec2(.25,0.),vec2(-.319,.292),vec2(.049,-.557),vec2(.402,.524),vec2(-.738,-.13),vec2(.7,-.445),vec2(-.234,.871),vec2(-.446,-.859));
 // Share of the lamp that passes the crown and the trunk on its way to a point, 0..1.
 float palmLight(vec3 p){
   if(weather.x>=1.)return 1.;
+  p.y=palmGround(p,toLamp);
   vec3 c=(palmToMap*vec4(p,1.)).xyz;
   vec2 e=abs(c.xy-.5);
   if(max(e.x,e.y)>.5)return 1.;
@@ -61,7 +62,8 @@ float palmWithin(vec3 p,vec3 n,float gap){
 const half=3.75
 export function casting(renderer){
   const eye=new T.OrthographicCamera(-half,half,half,-half,0,2*half),middle=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3()
-  const {palmDepth,palmToMap,palmMap,palmFoot}=palmShadow.uniforms
+  const {palmDepth,palmToMap,palmMap}=palmShadow.uniforms
+  const {palmFoot}=shore.uniforms
   let map
   return {
     resize(size){

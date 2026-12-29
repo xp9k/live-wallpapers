@@ -146,7 +146,7 @@ void main(){
   }
   sky*=mix(.55,1.,smoothstep(-.12,.02,up));
 
-  // What throws the shade stands in the mirror too: leaves instead of blue sky. Foam and floor see less sky there.
+  // The palm blocks direct light. The sky reflected by the water comes from a different direction.
   float under=mix(palmLight(p),1.,weather.x),shade=cloudLight(p)*under,roof=palmOpen(p);
 #ifdef BREAKER
   // What the wave hides from itself. In the hollow a point sees the sky through the mouth alone, in the trough the
@@ -168,7 +168,6 @@ void main(){
   shade*=mix(1.,mix(lit,1.,clear_),own*after*(1.-.35*gone));
 #endif
   vec3 open=skyLight(vec3(0.,1.,0.))*roof;
-  sky=mix(open*.14+lampTint*vec3(.05,.052,.03),sky,mix(.25,1.,under));
 
 #ifdef BREAKER
   // Below the horizon the face mirrors the trough, and in the trough stands the wave.

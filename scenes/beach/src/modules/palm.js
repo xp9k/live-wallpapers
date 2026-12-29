@@ -1,7 +1,7 @@
 import * as T from '../../../../build/libs/three/three.module.min.js'
 import {material} from './shared.js'
-import {palm as place,bed} from './layout.js'
-import {palmShadow,within,casting} from './palm-shadow.js'
+import {shore} from './layout.js'
+import {within,casting} from './palm-shadow.js'
 import {fronds,leaflets,nodes,tall} from './palm-shape.js'
 import {swaying} from './palm-sway.js'
 import {wood} from './palm-wood.js'
@@ -37,10 +37,10 @@ function strip(columns,rows,from,to){
   return one
 }
 
-export async function palm({renderer,texture,trunkX}){
+export async function palm({renderer,texture}){
   const [bark,fibre]=await Promise.all([texture(barkPicture),texture(fibrePicture,{color:false})])
   bark.wrapT=T.ClampToEdgeWrapping
-  const foot=palmShadow.uniforms.palmFoot.value,sway=swaying(foot),shadow=casting(renderer)
+  const sway=swaying(shore.uniforms.palmFoot.value),shadow=casting(renderer)
   const knots=new T.DataTexture(new Float32Array(nodes*fronds.length*3*4),nodes,fronds.length*3,T.RGBAFormat,T.FloatType)
   const screen=new T.Vector2(),uniforms={palmKnots:{value:knots},palmScreen:{value:screen},palmBark:{value:bark},palmFibre:{value:fibre},
     palmLean:{value:new T.Vector2()},palmTall:{value:tall}}
@@ -63,8 +63,6 @@ export async function palm({renderer,texture,trunkX}){
   const leaves=piece(leafVertex,leafFragment,{alphaToCoverage:true,defines:{PALM_PARTS:6,PALM_WIDER:'1.'}})
   trunk.shape(wood())
   let level
-  // The foot follows the trunk of narrow pictures and stands on the ground there.
-  function stand(){foot.set(trunkX(),bed(trunkX(),place.z,trunkX()),place.z)}
   return {object,
     refine({name}){
       level=levels[name]
@@ -78,8 +76,8 @@ export async function palm({renderer,texture,trunkX}){
       stalk.instanceCount=fronds.length
       stalks.shape(stalk)
     },
-    resize(width,height){screen.set(width/2,height/2);stand()},
-    seek(t){stand();sway.seek(t)},
+    resize(width,height){screen.set(width/2,height/2)},
+    seek(t){sway.seek(t)},
     step(t){sway.follow(t)},
     draw(){
       sway.write(knots.image.data)

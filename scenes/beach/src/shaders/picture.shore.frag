@@ -3,7 +3,7 @@
 uniform sampler2D surfMap,surfView,surfFoam,surfFlow,waveMap,foamMap,sandMap,shadeMap;
 uniform vec4 surfPlace;
 uniform vec2 surfTurn;   // age of the two patterns of foam, 0..1
-uniform vec3 palmPlace;  // x of the trunk, shift of its layers in photo pixels, share of the shadow
+uniform vec3 palmPlace;  // centre of the roots in the photo, horizontal shift in pixels
 uniform vec4 strength;   // wind, waves, way of the clouds to the right and to the viewer
 const float eyeHeight=3.6;
 
@@ -99,32 +99,33 @@ float cloudLight(vec2 q){
   return light;
 }
 // The shadow of the palm: its own picture, turned to face the lamp and thrown on the ground.
-float trunkLine(float row){return 2318.+197.*pow(clamp((row-505.)/695.,0.,1.),1.35);}
+float trunkLine(float row){return mix(2318.,palmPlace.x,pow(clamp((row-505.)/(palmPlace.y-505.),0.,1.),1.35));}
 float palmLight(vec3 p){
   float flat_=length(toLamp.xz);
-  if(palmPlace.z<=0.||flat_<.02)return 1.;
-  vec2 way=toLamp.xz/flat_,right=vec2(-way.y,way.x),foot=vec2(palmPlace.x,-9.3)-p.xz;
+  if(flat_<.02)return 1.;
+  vec2 way=toLamp.xz/flat_,right=vec2(-way.y,way.x),foot=palmFoot.xz-p.xz;
+  float scale=1836./-palmFoot.z,base=palmPlace.y+(palmFoot.y-palmGround(p,toLamp))*scale;
   float k=dot(foot,way)/flat_,row;
   for(int i=0;i<2;i++){
-    row=521.+(3.6-p.y-k*toLamp.y)*197.4;
-    k=dot(foot+vec2((trunkLine(row)-2510.)/197.4,0.),way)/flat_;
+    row=base-k*toLamp.y*scale;
+    k=dot(foot+vec2((trunkLine(row)-palmPlace.x)/scale,0.),way)/flat_;
   }
   if(k<-.2)return 1.;
   float fore=smoothstep(-.2,.05,k);
   k=max(k,0.);
-  // The ground before the mound lies lower than the foot of the trunk.
-  row=min(1196.,521.+(3.6-p.y-k*toLamp.y)*197.4);
-  float line=trunkLine(row),x=line+dot(k*toLamp.xz-foot-vec2((line-2510.)/197.4,0.),right)*197.4;
+  // The last opaque row of bark lies just above the roots.
+  row=min(1196.,base-k*toLamp.y*scale);
+  float line=trunkLine(row),x=line+dot(k*toLamp.xz-foot-vec2((line-palmPlace.x)/scale,0.),right)*scale;
   vec2 uv=vec2((x-1760.)/960.,row/1216.);
   if(uv.x<-.05||uv.x>1.05||uv.y>1.02||uv.y<-.05)return 1.;
   // The sun is half a degree wide, haze makes it wider.
-  float blur=.7+k*(.0105+.012*exp(-9.*toLamp.y))*197.4,lod=max(0.,log2(blur*.55)-1.);
+  float blur=.7+k*(.0105+.012*exp(-9.*toLamp.y))*scale,lod=max(0.,log2(blur*.55)-1.);
   float sum=0.;
   for(int i=0;i<4;i++){
     float a=float(i)*1.5708+.6;
     sum+=textureLod(shadeMap,uv+vec2(cos(a),sin(a))*blur*.27/vec2(960.,1216.),lod).r;
   }
-  return 1.-.97*fore*palmPlace.z*sum*.25*smoothstep(-.05,0.,uv.x)*(1.-smoothstep(1.,1.05,uv.x));
+  return 1.-.97*fore*sum*.25*smoothstep(-.05,0.,uv.x)*(1.-smoothstep(1.,1.05,uv.x));
 }
 
 vec3 lit(vec3 n){return sky*(.72+.28*n.y)+low*max(0.,-n.z)*.55+flashLight(n);}
@@ -221,7 +222,7 @@ vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
   vec3 albedo=sandColour(q,wet)*(1.+.22*grain*seen*(1.-film));
   vec2 slope=vec2(0.);
   if(px.y>1196.){
-    vec2 at=vec2((px.x-palmPlace.y)/2720.,(px.y-1196.)/334.),one=vec2(grainOf(),0.);
+    vec2 at=vec2((px.x-palmPlace.z)/2720.,(px.y-1196.)/334.),one=vec2(grainOf(),0.);
     vec3 photo=textureGrad(sandMap,at,one/2720.,one.yx/334.).rgb;
     photo=pow(photo,vec3(2.2))/.42;
     // Under a high sun the hollows are filled with light.
@@ -231,7 +232,8 @@ vec3 beach(vec3 p,vec2 q,vec2 px,vec3 v,vec2 foot,vec4 state,float shade){
   albedo*=1.+.10*soft*(1.-film);
   slope=vec2(0.,.02*soft);
   vec3 n=normalize(vec3(-slope.x,1.,slope.y-.085));
-  float open=1.-.55*exp(-dot((p.xz-vec2(palmPlace.x,-9.3))*vec2(1.2,1.5),(p.xz-vec2(palmPlace.x,-9.3))*vec2(1.2,1.5))*1.6)*palmPlace.z;
+  vec2 roots=(p.xz-palmFoot.xz)*vec2(1.2,1.5);
+  float open=1.-.55*exp(-dot(roots,roots)*1.6);
   // Sand is rough: even low light brings out half of its brightness.
   // A low lamp behind the viewer reaches the upper beach, which is flatter, before the slope to the sea.
   float fall=toLamp.z>0.?.085*(1.-exp(.185*min(0.,q.y-shoreline(q.x)))):0.;
@@ -290,8 +292,8 @@ void main(){
   float deep=met.w;
   if(!near&&s<14.){deep=textureLod(surfMap,surfUV(q),0.).w;near=deep<=-.002;}
   if(near){
-    // Dry ground, finer than the cells of the tank know it.
-    float a=s*.84,b=s*1.03+.05,ga=eyeHeight-down*a-bed(vec2(side*a,-a)),gb=eyeHeight-down*b-bed(vec2(side*b,-b));
+    // Start above the highest dry sand, including the mound under the roots.
+    float a=s*.75,b=s*1.03+.05,ga=eyeHeight-down*a-bed(vec2(side*a,-a)),gb=eyeHeight-down*b-bed(vec2(side*b,-b));
     for(int i=0;i<4;i++){
       s=a+(b-a)*ga/(ga-gb);
       float g=eyeHeight-down*s-bed(vec2(side*s,-s));

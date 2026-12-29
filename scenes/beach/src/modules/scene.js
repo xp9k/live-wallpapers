@@ -3,7 +3,7 @@ import {observer} from './camera.js'
 import {lighting} from './light.js'
 import {developing} from './develop.js'
 import {breeze,period} from './wind.js'
-import {shore} from './layout.js'
+import {shore,palmX,bed,palm as place} from './layout.js'
 import {detail} from './detail.js'
 import {sharpness} from './settings.js'
 import {release} from './shared.js'
@@ -42,7 +42,7 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
   leap(0)
   // deckLight: radiance below a thin deck of grey clouds, worked out by the sky.
   const motion=cloudMotion(settings,weather)
-  const world={renderer,scene,camera,frame,settings,light,film,weather,motion,deckLight:new T.Vector3(),flash:weatherField.uniforms.weatherFlash.value,trunkX:()=>shore.uniforms.trunkX.value,hour:12,time:0,
+  const world={renderer,scene,camera,frame,settings,light,film,weather,motion,deckLight:new T.Vector3(),flash:weatherField.uniforms.weatherFlash.value,trunkX:()=>shore.uniforms.palmFoot.value.x,hour:12,time:0,
     texture:async(url,{color=true,repeat=true}={})=>{
       const map=await new T.TextureLoader().loadAsync(url)
       if(color)map.colorSpace=T.SRGBColorSpace
@@ -86,6 +86,8 @@ export async function createScene(canvas,settings,names=Object.keys(parts),progr
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
     lens(width,height)
+    const x=palmX(frame)
+    shore.uniforms.palmFoot.value.set(x,bed(x,place.z,x),place.z)
     film.resize(w,h,settings.edges==='plain'?{...level,samples:0}:level)
     for(const part of live)part.resize?.(w,h)
   }

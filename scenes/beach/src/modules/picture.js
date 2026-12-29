@@ -4,7 +4,7 @@ import {
   RepeatWrapping,ClampToEdgeWrapping,DataTexture,DataUtils,TextureLoader,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,
   SrcAlphaFactor,DoubleSide,Vector2,Vector3,Vector4
 } from '../../../../build/libs/three/three.module.min.js'
-import {view,crop,palm,palmX,shore} from './layout.js'
+import {view,roots,picturePalm,shore} from './layout.js'
 import {airflow,breeze,period} from './wind.js'
 import {cloudWind,cloudMotion} from './cloud-motion.js'
 import {swellGLSL} from './waves.js'
@@ -112,7 +112,8 @@ async function* build(canvas,settings,{hour,moment,progress}){
     crop:{value:new Vector4()},canvas:{value:new Vector2()},clock:{value:0},bright:{value:1},dark:{value:0},
     toLamp:v3(),toSun:v3(),toMoon:v3(),moonLit:v3(),lamp:v3(),lampAloft:v3(),sky:v3(),low:v3(),starlight:v3(),disc:{value:new Vector2()},night:{value:new Vector2()},
     ...signs(),deckLight:v3(),domeMap:{value:dome.texture},domePlace:{value:new Vector4()},iceWay:{value:new Vector4()},
-    cloudTime:{value:new Vector4()},cloudCover:{value:new Vector4()},strength:{value:new Vector4()},palmPlace:v3(),turns:{value:turns},sway:{value:new Vector2()}}
+    cloudTime:{value:new Vector4()},cloudCover:{value:new Vector4()},strength:{value:new Vector4()},
+    palmPlace:{value:new Vector3(...roots,0)},turns:{value:turns},sway:{value:new Vector2()}}
   const surf=tank(renderer,u)
   const {now:air_,...weather}=climate(settings)
   const world=[shore.glsl,airflow.glsl,swellGLSL,uneven,turned].join('\n')
@@ -128,7 +129,7 @@ async function* build(canvas,settings,{hour,moment,progress}){
     palm:make(common+weatherCode+palmCode,{...over,vertexShader:'precision highp float;\n'+palmVertex})
   }
   // Rain, splashes and lightning stand in space, before the lens of the same photo.
-  const {camera:eye,resize:lens}=observer()
+  const {camera:eye,frame,resize:lens}=observer()
   const falling=rain({uniforms:u,defines:{AIR_W:air.width,AIR_H:air.height},ground:'uniform sampler2D surfMap;uniform vec4 surfPlace;'+shore.glsl+
       'float rainGround(vec2 q){vec2 g=vec2(q.x,-q.y);float b=bed(q);if(g.y<surfPlace.y+.2)return b;vec4 v=textureLod(surfMap,(g-surfPlace.xy)/surfPlace.zw,0.);return max(b,v.x);}\n',
     look:common+`
@@ -146,12 +147,12 @@ vec4 boltLook(vec3 light,float cover){return vec4(develop(light),1.)*cover;}
     renderer.render(scene,camera)
   }
 
-  const frame=crop(16,9),rainLight=new Vector3(),flashTint=new Vector3(.7,.82,1)
+  const rainLight=new Vector3(),flashTint=new Vector3(.7,.82,1)
   const motion=cloudMotion(settings,air_)
   let time=moment,quality,lit,played
   let domeLight,domeWind,domeAge,domeCover
   // What the water of the last seconds depends on.
-  const cause=()=>[air_.wind,air_.waves,shore.uniforms.trunkX.value].join()
+  const cause=()=>[air_.wind,air_.waves,u.palmFoot.value.x].join()
   // The light of an hour takes the processor some milliseconds, so it goes in steps of a quarter of
   // a minute: the eye cannot see them.
   function shine(moment){
@@ -198,6 +199,10 @@ vec4 boltLook(vec3 light,float cover){return vec4(develop(light),1.)*cover;}
     // The weather that was chosen is there at once, for a picture that stands still.
     settle(){if(weather.leap(time))api.seek(time)},
     resize(width,height){
+      lens(width,height)
+      const {shift,foot}=picturePalm(frame),previous=u.palmFoot.value.x
+      u.palmPlace.value.z=shift
+      u.palmFoot.value.set(...foot)
       if(quality!==settings.quality){
         quality=settings.quality
         const {deck,curtains,waves,cross,steps,sharp,tank:cells}=levels[quality]
@@ -212,12 +217,11 @@ vec4 boltLook(vec3 light,float cover){return vec4(develop(light),1.)*cover;}
         surf.refine(cells)
         breathe()
         surf.seek(time)
-      }
+      }else if(previous!==foot[0])surf.ground()
       const ratio=Math.min(devicePixelRatio||1,2)
       const scale=ratio*Math.min(1,Math.sqrt(detail[quality].pixels/(width*height*ratio*ratio)))*api.scale
       const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
       if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
-      Object.assign(frame,crop(width,height))
       u.crop.value.set(frame.left,frame.top,frame.width,frame.height)
       u.canvas.value.set(w,h)
       // Extend the view a little on either side and above the frame for tilted water
@@ -227,15 +231,8 @@ vec4 boltLook(vec3 light,float cover){return vec4(develop(light),1.)*cover;}
       dome.setSize(Math.ceil((span+.18)/pixel),Math.ceil((top+.18)/pixel))
       u.domePlace.value.set(left-.09,dome.width*pixel,dome.height*pixel,pixel)
       domeLight=undefined
-      lens(width,height)
       eye.updateMatrixWorld()
       falling.resize(w,h)
-      const x=palmX(frame)
-      if(shore.uniforms.trunkX.value!==x){
-        shore.uniforms.trunkX.value=x
-        surf.ground()
-      }
-      u.palmPlace.value.set(x,(x-palm.x)*view.focal/-palm.z,1)
     },
     draw(hour){
       shine(hour)
