@@ -70,6 +70,10 @@ done
 %{wallpapers}/*
 
 %changelog
+* Tue Dec 29 2026 xp9k (https://github.com/xp9k) - 2.6.1-1
+- Beach: clouds move, grow and fade, and are reflected in the sea and on the wet sand,
+  in 3D and 2.5D. The shadow of the palm stays at the foot of its trunk.
+
 * Mon Dec 28 2026 xp9k (https://github.com/xp9k) - 2.6.0-1
 - New scene: Winter Castle, the yard of an old castle in winter, with a living fir,
   garlands and snow from clear air to a blizzard.
