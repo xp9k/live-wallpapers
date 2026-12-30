@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-picture = cv2.imread(str(ROOT / '.cache/picture/restored.png'))
+picture = cv2.imread(str(ROOT / 'build/picture/painting-4k.webp'))
 SCALE = 3
 
 

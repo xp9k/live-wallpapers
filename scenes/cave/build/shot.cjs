@@ -35,7 +35,7 @@ const list = s => s.split(',').map(Number);
       const data = await page.evaluate(([hr, t]) => { studio.paint(hr, t); return document.getElementById('scene').toDataURL('image/png'); }, [hour, Number(a.time || 5)]);
       fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
       if (a.crop || a.ref) {
-        const ref = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, 'Gemini_Generated_Image.jpeg')).toString('base64');
+        const ref = 'data:image/webp;base64,' + fs.readFileSync(path.join(root, 'build', 'cave', 'reference.webp')).toString('base64');
         const out = await page.evaluate(async ([own, ref, x, y, w, h, both]) => {
           const load = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
           const s = Math.min(3, 1400 / w), c = document.createElement('canvas'), g = c.getContext('2d');

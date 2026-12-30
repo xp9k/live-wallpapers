@@ -11,7 +11,7 @@ sys.path.insert(0,os.path.join(os.path.dirname(__file__),'..','cave'))
 from things import things
 root=os.path.join(os.path.dirname(__file__),'..','..');work=root+'/.cache/cave/';out=root+'/src/assets/textures/'
 rng=np.random.default_rng(7)
-ref=cv2.imread(root+'/Gemini_Generated_Image.jpeg');H,W=ref.shape[:2]
+ref=cv2.imread(root+'/build/cave/reference.webp');H,W=ref.shape[:2]
 data=np.load(work+'depth.npz')
 big=lambda a:cv2.resize(a.astype('f4'),(W,H),interpolation=cv2.INTER_LINEAR)
 z=big(data['z']);hide=big(data['hide'])>.5;up=big(data['up'])

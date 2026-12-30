@@ -1,6 +1,6 @@
 """Raises a painting of 1280 x 720 to 3840 x 2160 with the crisp edges of a cel drawing.
 
-    python build/picture/restore.py painting.png restored.png
+    python build/picture/restore.py build/picture/painting.png build/picture/painting-4k.webp
 
 A pretrained network (Real-ESRGAN x4plus anime 6B) redraws the edges. It also washes the colours
 out a little, so everything wider than a few pixels is taken from the painting itself.
@@ -80,5 +80,7 @@ if __name__ == '__main__':
     source, target = sys.argv[1:3]
     image = cv2.imread(source)[..., ::-1].astype(np.float32) / 255
     result = restore(image)
-    cv2.imwrite(target, (result[..., ::-1] * 255 + .5).astype(np.uint8))
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
+    # A WebP is written without loss: the plates are cut from it.
+    cv2.imwrite(target, (result[..., ::-1] * 255 + .5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 101] if target.endswith('.webp') else [])
     print(target, result.shape)

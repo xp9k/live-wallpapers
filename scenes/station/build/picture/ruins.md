@@ -1,5 +1,5 @@
 # What the ruins added, in px of the painting (1280 x 720)
-Run: node build/picture/ruins.cjs, then python build/picture/restore.py build/picture/painting.png .cache/picture/restored.png
+Run: node build/picture/ruins.cjs, then python build/picture/restore.py build/picture/painting.png build/picture/painting-4k.webp
 Cover: ruins-cover.png, red = back plate, green = middle plate, blue = front plate. Fonts: Yu Gothic of Windows.
 - City (red): x 249..357, y 192..318, feet behind the far hill. Tall tower x 284..302, mast to y 192; crane x 329..357, y 234..262. Holes in the floors show the sky of the painting.
 - Bridge (red): broken between x 306 and 321, y 353..366, a piece hangs at x 315..322, y 364..376.

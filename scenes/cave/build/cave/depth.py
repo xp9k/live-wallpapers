@@ -1,4 +1,5 @@
 # The shape of the rock seen in the reference picture, as metric depth along -z of the eye.
+# reference.webp is the 3D cave itself at 13:00, without haze: node build/shot.cjs --hour=13 --size=2720x1530 --set=dust:0,fireflies:0
 # Input: rock-depth.png beside this file, made once by the depth networks MoGe v1 and DA3-Mono (see
 # fit.py), and .cache/cave/furniture.png from mask.cjs. Output: .cache/cave/depth.npz
 import cv2,numpy as np,os
@@ -14,7 +15,7 @@ smooth=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 
 z=cv2.imread(os.path.join(os.path.dirname(__file__),'rock-depth.png'),-1).astype('f4')/2000
 raw=z.copy()
-flies,leaf=things(cv2.imread(root+'/Gemini_Generated_Image.jpeg'))
+flies,leaf=things(cv2.imread(os.path.join(os.path.dirname(__file__),'reference.webp')))
 other=cv2.resize((flies|leaf).astype('u1'),(W,H),interpolation=cv2.INTER_AREA)>0
 
 # Furniture: outlines of the two groups. What is behind them is made anew.

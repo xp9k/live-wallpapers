@@ -2,7 +2,7 @@
 lies behind the structures), middle (what never moves) and front (plants over it). Under each edge the
 plate behind goes on with patches copied from the same material, so that a moving leaf never opens a hole.
 
-Reads  .cache/picture/restored.png (first.png until it exists), build/picture/cut.json (outlines),
+Reads  build/picture/painting-4k.webp (the 4K painting), build/picture/cut.json (outlines),
        build/picture/ruins-cover.png (painted additions: red back, green middle, blue front)
 Writes src/assets/picture/back.webp middle.webp front.webp cover.webp cells.json
 
@@ -82,7 +82,7 @@ def touching(m, seed, least=1):
 def additions():
     """Cover of the ruins painted in later: back, middle, front."""
     path = HERE / 'ruins-cover.png'
-    if not path.exists() or not (CACHE / 'restored.png').exists():
+    if not path.exists():
         return [np.zeros((BH, BW), np.float32)] * 3
     m = cv2.resize(cv2.imread(str(path)), (BW, BH), interpolation=cv2.INTER_CUBIC).astype(np.float32) / 255
     return m[..., 2], m[..., 1], m[..., 0]
@@ -479,7 +479,7 @@ def save(plates):
 
 
 if __name__ == '__main__':
-    source = next(p for p in (CACHE / 'restored.png', CACHE / 'first.png') if p.exists())
+    source = HERE / 'painting-4k.webp'
     painting = cv2.imread(str(source)).astype(np.float32) / 255
     plates = cut(painting)
     save(plates)

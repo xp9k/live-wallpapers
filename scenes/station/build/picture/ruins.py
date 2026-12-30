@@ -10,7 +10,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SOURCE = ROOT / '76187a53-0535-4feb-896b-c771d32073fa.jpg'
+SOURCE = HERE / 'painting-4k.webp'
 SOFT = .42  # the painting is a little softer than a clean reduction
 
 
@@ -28,7 +28,7 @@ def step(low, high, value):
     return t * t * (3 - 2 * t)
 
 
-painting = cv2.imread(str(SOURCE)).astype(np.float32) / 255
+painting = cv2.resize(cv2.imread(str(SOURCE)), (1280, 720), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
 blue, green, red = cv2.split(painting)
 
 # The sky over the valley: pale and never green. Below the ridge nothing is sky.

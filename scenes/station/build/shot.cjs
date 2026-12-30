@@ -29,7 +29,7 @@ const list = s => s.split(',').map(Number);
     const film = Number(a.film || 1), every = Number(a.every || .25), lead = Number(a.lead || 0);
     for (const hour of list(a.hour || '14')) {
       const file = path.join(dir, 'shot-' + String(hour).replace('.', '_') + '.png');
-      const ref = a.ref && 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, '76187a53-0535-4feb-896b-c771d32073fa.jpg')).toString('base64');
+      const ref = a.ref && 'data:image/webp;base64,' + fs.readFileSync(path.join(root, 'build', 'picture', 'painting-4k.webp')).toString('base64');
       // The picture is copied in the same task that draws it.
       const data = await page.evaluate(async ([hour, time, lead, crop, ref, film, every]) => {
         const scene = document.getElementById('scene'), [x, y, w, h] = crop ?? [0, 0, 1280, 720], q = scene.width / 1280;
@@ -42,7 +42,7 @@ const list = s => s.split(',').map(Number);
           else { for (let t = 0; t < every - 1e-6; t += 1 / 30) studio.scene.step(1 / 30); studio.scene.draw(hour); }
           g.drawImage(scene, x * q, y * q, w * q, h * q, (i % columns) * Math.round(w * s), Math.floor(i / columns) * Math.round(h * s), Math.round(w * s), Math.round(h * s));
         }
-        if (ref) { const image = new Image(); image.src = ref; await image.decode(); g.drawImage(image, x, y, w, h, 0, rows * Math.round(h * s), Math.round(w * s), Math.round(h * s)); }
+        if (ref) { const image = new Image(); image.src = ref; await image.decode(); const k = image.width / 1280; g.drawImage(image, x * k, y * k, w * k, h * k, 0, rows * Math.round(h * s), Math.round(w * s), Math.round(h * s)); }
         return out.toDataURL('image/png');
       }, [hour, time, lead, crop, ref, film, every]);
       fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));

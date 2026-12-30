@@ -20,7 +20,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from restore import ROOT, TILE, enlarge
 
-PAINTING = next(ROOT.glob('*.jpg'))
+PAINTING = ROOT / 'build/picture/painting-4k.webp'
 ASSETS = ROOT / 'src/assets/picture'
 DENSE = 3                       # texels for a pixel of the painting
 FINE = 2                        # samples for a pixel while a heap is modelled
@@ -105,7 +105,7 @@ def lift(image, sky, prior=.004):
 class Painted:
     """Tone and cover of the painted clouds and where nothing stands in front of them."""
     def __init__(self):
-        image = cv2.imread(str(PAINTING))[..., ::-1].astype(np.float32) / 255
+        image = cv2.resize(cv2.imread(str(PAINTING)), (1280, 720), interpolation=cv2.INTER_AREA)[..., ::-1].astype(np.float32) / 255
         sky = clear_sky(image)
         cut = slice(0, 345), slice(0, 760)
         self.tone, self.cover, rest = lift(cv2.bilateralFilter(image, 5, .06, 1.5)[cut], sky[cut])
@@ -113,6 +113,8 @@ class Painted:
         hidden = cv2.dilate(hidden, np.ones((7, 7), np.uint8))
         hidden[:, :236] = cv2.dilate(hidden[:, :236], np.ones((7, 7), np.uint8))       # single leaves around the tree
         cv2.fillPoly(hidden, [np.int32([(500, 226), (548, 184), (548, 128), (570, 128), (570, 160), (640, 90), (760, 90), (760, 345), (500, 345)])], 1)    # the roof and its pole
+        ruins = cv2.imread(str(ROOT / 'build/picture/ruins-cover.png')).max(2) > 8     # painted in later: not sky
+        hidden[cv2.dilate(ruins.astype(np.uint8), np.ones((9, 9), np.uint8))[:345, :760] > 0] = 1
         self.clear = hidden == 0
         cut = slice(40, 300), slice(60, 545)        # the examples for the hand: tower, right and low heaps
         self.example = np.stack([self.tone, self.cover], -1)[cut]

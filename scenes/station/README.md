@@ -8,7 +8,7 @@
 
 ## Как устроена сцена
 
-Версия одна, без 3D: это ожившая картина из плоских слоёв, как на съёмочном столе мультстудии. Исходная картина `76187a53-0535-4feb-896b-c771d32073fa.jpg` размером 1280 x 720 увеличена втрое и разрезана на планы. `src/modules/picture.js` собирает слои, их порядок от неба до светлячков описан в `src/modules/parts.js`.
+Версия одна, без 3D: это ожившая картина из плоских слоёв, как на съёмочном столе мультстудии. Картина `build/picture/painting-4k.webp` размером 3840 x 2160 разрезана на планы. `src/modules/picture.js` собирает слои, их порядок от неба до светлячков описан в `src/modules/parts.js`.
 
 Все положения заданы в точках картины. `src/modules/layout.js` хранит её перспективу, по ней считаются размеры и тени. `src/modules/light.js` знает для каждого часа положение солнца и луны, цвета неба, света, тени и дымки. Функция `relight()` из `src/shaders/common.glsl` переводит цвета картины (на ней 14:00) в цвета текущего часа, через неё проходит всё, что видно на экране. `src/modules/wind.js` - общее поле ветра: один и тот же порыв бежит по кронам, плющу и траве.
 
@@ -23,8 +23,8 @@
 Готовые слои лежат в `src/assets/picture`, их готовят сценарии из `build/picture`. Нужен Python с numpy, opencv-python и onnxruntime. Назначение каждого сценария описано в начале файла, запускаются они из папки `scenes/station` в таком порядке
 
 ```sh
-node build/picture/ruins.cjs          # руины поверх исходной картины
-python build/picture/restore.py build/picture/painting.png .cache/picture/restored.png
+node build/picture/ruins.cjs          # руины поверх картины
+python build/picture/restore.py build/picture/painting.png build/picture/painting-4k.webp
 python build/picture/cut.py           # слои и их края
 python build/picture/light.py         # плоскости и глубина для света
 python build/picture/sway.py          # отдельный слой дальних елей и карта движения на ветру
@@ -34,7 +34,7 @@ python build/picture/sky.py           # облака
 python build/picture/sky.night.py     # Млечный Путь и луна
 ```
 
-Сеть для увеличения (18 МБ) загружается при первом запуске в `.cache/models`. Надписям нужны японские шрифты Windows.
+Картина 4K уже в репозитории. Заново её делают из `build/picture/painting.png` командой `python build/picture/restore.py build/picture/painting.png build/picture/painting-4k.webp`. Сеть для увеличения (18 МБ) загружается при первом запуске в `.cache/models`. Надписям нужны японские шрифты Windows.
 
 Отдельный кадр снимает `node build/shot.cjs --hour=17.5`, снимок попадает в `.cache` этой папки. Ключи описаны в начале файла.
 
