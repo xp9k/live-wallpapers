@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {defaults, choices} = require('../src/modules/settings.js');
-const {cat} = require('../src/modules/animals/cat.js');
+const {cat, poses} = require('../src/modules/animals/cat.js');
 const {watch, meetings, owlFaults, joints, light, allowed} = require('./motion.cjs');
 
 const id = 'org.xp9k.station', pictures = ['thumbnail.jpg', 'preview.gif'];
@@ -17,20 +17,43 @@ const saved = ['wind Double 1', 'light Double 1', 'clouds String some', 'animals
 function checkCat() {
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const feet = ['pawN', 'pawF', 'toeN', 'toeF'];
+  for (const pose of [poses.sit, poses.wash]) {
+    for (const side of ['N', 'F']) {
+      const thigh = 'thigh' + side;
+      assert.ok(pose[thigh][3] <= poses.stand[thigh][3], 'Seated thigh swells beyond its standing width');
+      for (const [a, b] of [['knee', 'hock'], ['hock', 'heel'], ['heel', 'toe']]) {
+        const length = p => distance(p[a + side], p[b + side]);
+        assert.ok(Math.abs(length(pose) - length(poses.stand)) < .01, 'Seated cat changed length of ' + a + ' to ' + b);
+      }
+    }
+  }
   for (const hour of [12, 17.6, 22]) {
     const animal = cat();
     let ground = null, branch = null, steps = 0, crossings = 0;
     for (let frame = 0; frame < 1200 * 24; frame++) {
       const state = animal.at(frame / 24, light(hour), {animals: 'many'}, () => hour), where = `at ${hour}:00, frame ${frame}`;
       const goes = state && (state.act === 'walk' || state.act === 'turn');
+      if (state && !state.high && state.act !== 'pounce') {
+        const {pose} = state;
+        const planted = feet.filter(key => pose[key][1] <= (key.startsWith('paw') ? 1.901 : 1.701));
+        assert.ok(planted.length >= 2, 'Cat lost support on the platform ' + where);
+      }
       if (goes && !state.high) {
         const {pose, scale} = state, now = joints(state);
         assert.ok(Math.min(pose.toeN[1], pose.toeF[1]) <= 1.701, 'Both hind paws of the cat lifted ' + where);
         for (const side of ['N', 'F']) {
+          assert.ok(Math.abs(distance(pose['shoulder' + side], pose['elbow' + side]) - 6.65) < .01, 'Cat upper arm stretched ' + where);
+          assert.ok(Math.abs(distance(pose['elbow' + side], pose['wrist' + side]) - 6.45) < .01, 'Cat forearm stretched ' + where);
+          assert.ok(Math.abs(distance(pose['wrist' + side], pose['paw' + side]) - 2.8) < .01, 'Cat wrist stretched ' + where);
           assert.ok(Math.abs(distance(pose['knee' + side], pose['hock' + side]) - 7.8) < .01, 'Cat shin stretched ' + where);
           assert.ok(Math.abs(distance(pose['hock' + side], pose['heel' + side]) - 4.4) < .01, 'Cat hock stretched ' + where);
-          const key = 'toe' + side, last = ground?.[key];
-          if (last && Math.max(last.high, now[key].high) <= 1.701) assert.ok(Math.hypot(now[key].x - last.x, now[key].y - last.y) / scale < .2, `Cat paw ${side} slid ${where}`);
+          for (const rear of ['toeN', 'toeF']) {
+            assert.ok(distance(pose['paw' + side], pose[rear]) > 4, 'Cat stepped on a front paw ' + where);
+          }
+        }
+        for (const key of feet) {
+          const last = ground?.[key], height = key.startsWith('paw') ? 1.901 : 1.701;
+          if (last && Math.max(last.high, now[key].high) <= height) assert.ok(Math.hypot(now[key].x - last.x, now[key].y - last.y) / scale < .2, `Cat ${key} slid ${where}`);
         }
         ground = now;
         steps++;

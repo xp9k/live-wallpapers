@@ -70,6 +70,10 @@ done
 %{wallpapers}/*
 
 %changelog
+* Fri Jan 01 2027 xp9k (https://github.com/xp9k) - 2.6.2-1
+- Station: improve the Shiba Inu and cat's paw placement and body movement
+  when walking, sitting, stretching and scratching behind the ear.
+
 * Tue Dec 29 2026 xp9k (https://github.com/xp9k) - 2.6.1-1
 - Beach: clouds move, grow and fade, and are reflected in the sea and on the wet sand,
   in 3D and 2.5D. The shadow of the palm stays at the foot of its trunk.

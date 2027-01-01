@@ -125,12 +125,12 @@ export const gaits={
 }
 // Fit whole cycles to the trip. The first and last prints are under the standing
 // animal, the others under its centre halfway through each supporting phase.
-function footprints(p,road,here,done,t,speed,cycle,duty,lift,flip,stance){
+function footprints(p,road,here,done,t,speed,cycle,{duty,order=[0,.25,.5,.75]},lift,flip,stance){
   const {length}=road
   const all=lasting(length,speed),swing=1-duty,rounds=Math.max(1,Math.round(all*speed/cycle))
-  const period=all/(rounds-.25+swing),phase=t/period
+  const period=all/(rounds-1+Math.max(...order)+swing),phase=t/period
   feet.forEach(([side,front],n)=>{
-    const offset=n*.25,k=clamp(Math.floor(phase-offset),0,rounds-1)
+    const offset=order[n],k=clamp(Math.floor(phase-offset),0,rounds-1)
     const print=i=>i<0?0:i>=rounds-1?length:covered((i+offset+swing+duty/2)*period,length,speed)
     const s=clamp((phase-offset-k)/swing),a=print(k-1),b=print(k)
     const high=Math.sin(s*Math.PI)*lift*clamp((b-a)/(cycle*.55)),leg=flip?other[side]:side
@@ -161,7 +161,7 @@ export function walk(p,road,t,{gait=gaits.walk,speed,wide,lift},flip,stance){
     const b=print(k+1,n),from=Math.max(0,lifted),s=clamp((d-from)/(land(k+1,n)-from))
     return [mix(a,b,ease(s)),Math.sin(s*Math.PI)*lift*Math.min(1,(b-a)/wide*1.6),0]
   }
-  const phase=stance?footprints(p,road,here,done,t,speed,cycle,gait.duty,lift,flip,stance):done/cycle
+  const phase=stance?footprints(p,road,here,done,t,speed,cycle,gait,lift,flip,stance):done/cycle
   if(!stance)feet.forEach(([side,front],n)=>{
     // At the end the feet close up one by one.
     const last=all-.66+[0,1,2,3][n]*.13

@@ -1,5 +1,6 @@
 import {leaning,melting,painter,under,curve,closed,blob,stroke,oval,lit,shaded,deep,line} from './ink.js'
-import {facing,aspect,skull,chain,clamp,mix,ease,hold,sometimes,chance,choose} from './body.js'
+import {facing,aspect,skull,chain,bend,clamp,mix,ease,hold,sometimes,chance,choose} from './body.js'
+import {scratchFoot,pawFrame} from './scratch.js'
 import {pelt} from './fur.js'
 import {life,travel,glance} from './life.js'
 import {way,ledge,place,here,face,go,open,where,carry,axis,step,toward,shade,hedge,mirrorShare} from './way.js'
@@ -8,7 +9,8 @@ import {limbRoad,roofRoad,balance,branchShadow} from './cat-climb.js'
 import {platform} from '../layout.js'
 
 // The cat of the station: a calico with a short face and a long memory for warm stones.
-const fur='#f5eddd',ginger='#db9650',dark='#54433f',pink='#e8a294',rose='#cf8171',ink='#38241a',iris='#dcc24c',mouthy='#7d3a35'
+const fur='#f6eedc',ginger='#d98743',dark='#51403d',pink='#eda395',ink='#392724',mouthy='#7d3a35'
+const cream='#fff8e6',stripe='#b95b30',peach='#ffbe75'
 
 // Poses. The cat looks to the left; N is the side at the viewer, F the far side.
 const stand={
@@ -20,15 +22,17 @@ const stand={
   head:[21,30.5,0,1],look:[28,0,0],
   tail0:[-17,21.5,0,2],tail1:[-22.5,22.5,0,1.9],tail2:[-27,27,0,1.9],tail3:[-28.5,33,0,1.9],tail4:[-26.5,38.5,0,1.8],tail5:[-22.5,41.5,0,1.4],
   eyes:[1,1,0,0],mouth:[0,0],ears:[0,0,0]}
-hindStep(stand,'N');hindStep(stand,'F')
+for(const side of 'NF'){hindStep(stand,side);foreStep(stand,side)}
+// The knee comes forward, with the hock folded back below the pelvis.
+// The foot lies along the ground and the thigh nestles into the flank.
 const sit={...stand,
   turn:[28],hip:[-8,8.8,0,8.5],mid:[-5,15.6,0,7.8],chest:[1.8,21.6,0,6.9],neck:[5.2,28,0,4.8],
-  thighN:[-5,7.6,5,6.6],kneeN:[2,6.4,6.6,3.6],hockN:[-3,2.2,6.8,2],heelN:[-1,1.8,7,1.8],toeN:[6,1.7,7.2,2],
-  thighF:[-5,7.6,-5,6.4],kneeF:[2,6.4,-6.4,3.4],hockF:[-3,2.2,-6.6,2],heelF:[-1,1.8,-6.8,1.8],toeF:[6,1.7,-7,2],
-  shoulderN:[2.8,18.5,3.4,4.6],elbowN:[3.4,11.5,3.4,2.9],wristN:[6.4,5,2.9,1.9],pawN:[7.8,1.9,2.9,2.2],
-  shoulderF:[3,18.5,-3.2,4.4],elbowF:[4,11.5,-2.8,2.8],wristF:[7.2,5,-2,1.9],pawF:[8.8,1.9,-2,2.2],
-  head:[8,34.5,0,1],look:[42,-2,0],
-  tail0:[-13.5,3.6,1,2.3],tail1:[-15.5,2.2,6,2.2],tail2:[-9,1.9,12,2.1],tail3:[-1,1.8,14,2],tail4:[6,1.8,12.5,1.9],tail5:[10.5,1.9,9,1.4]}
+  thighN:[-5.85,8.7,3.8,4.05],kneeN:[1.18,7.9,5.25,3.05],hockN:[-3.67,1.8,5.5,1.85],heelN:[.69,1.75,6.1,1.76],toeN:[3.55,1.7,7,1.9],
+  thighF:[-5.85,8.7,-3.8,4.05],kneeF:[1.18,7.9,-5.25,3.05],hockF:[-3.67,1.8,-5.5,1.85],heelF:[.69,1.75,-6.1,1.76],toeF:[3.55,1.7,-7,1.9],
+  shoulderN:[3.4,18.5,3.4,4.4],elbowN:[5.6,11.5,3.5,2.55],wristN:[7.6,5,3,1.7],pawN:[8.6,1.9,3,2.1],
+  shoulderF:[4.4,18.5,-3.2,3.65],elbowF:[7,11.5,-3.3,2.5],wristF:[9.1,5,-3,1.7],pawF:[10.8,1.9,-3,2.1],
+  head:[8.4,33.2,0,1],look:[53,2,0],
+  tail0:[-13.5,3.6,1,2.3],tail1:[-15.5,2.2,6,2.2],tail2:[-9,1.9,9.5,2.1],tail3:[-1,1.8,11.6,2],tail4:[5,1.8,11.6,1.9],tail5:[8.4,1.9,10.6,1.4]}
 const loaf={...sit,
   turn:[16],hip:[-9.5,8.2,0,8],mid:[0,8.8,0,8.3],chest:[8.5,9.2,0,7.3],neck:[13,14.8,0,5],
   thighN:[-8,6.6,4.5,6.4],kneeN:[-1,4.6,6.6,3.4],hockN:[-6,2,7,1.9],heelN:[-4,1.8,7.4,1.8],toeN:[2,1.7,7.6,2],
@@ -54,14 +58,16 @@ const bow={...stand,
   tail0:[-15.5,23,0,2],tail1:[-19.5,27,0,1.9],tail2:[-21,33,0,1.9],tail3:[-19,38.5,0,1.9],tail4:[-14.5,41,0,1.8],tail5:[-10.5,39.5,0,1.4],
   eyes:[0,0,0,0]}
 const wash={...sit,
-  shoulderN:[4,19,3.6,4.6],elbowN:[9.5,13.5,5.4,2.8],wristN:[14,18.5,4,2],pawN:[13.8,23.4,2.6,2.2],
-  head:[10.5,30.5,1,1],look:[42,-26,8],eyes:[0,0,0,0]}
+  // Lean over the planted forefoot while the other paw comes up.
+  mid:[-5,15.6,-.3,7.8],chest:[1.8,21.6,-.8,6.9],neck:[5.2,28,-.6,4.8],
+  shoulderN:[4,19,3,4.4],elbowN:[9.5,13.5,4.6,2.8],wristN:[14,18.5,3.5,2],pawN:[13.8,23.4,2.1,2.2],
+  head:[10.5,30.5,.5,1],look:[42,-26,8],eyes:[0,0,0,0]}
 const moon={...sit,turn:[15],look:[14,24,0],head:[7,35.4,0,1]}
 // The hind leg behind the ear, the head leans down to it.
 const scratch={...sit,
-  hip:[-7.6,8.6,-1.2,8.5],mid:[-5,15.2,-1.6,7.8],chest:[1.4,20.8,-1.6,6.9],neck:[4.8,26.8,-.4,4.8],
-  thighN:[-3,9.6,5.4,6.2],kneeN:[3.8,13.2,8.6,3.3],hockN:[0,20,9.6,1.9],heelN:[2.6,24.4,9.2,1.7],toeN:[5.4,27.2,8.2,2],
-  head:[9.2,31.4,1.4,1],look:[46,-12,24],eyes:[.1,.3,0,0],ears:[-.6,0,.35]}
+  hip:[-7.6,8.6,-1.2,8.5],mid:[-5.3,15.3,-1.8,7.8],chest:[1.1,20,-1.7,6.9],neck:[4.7,24.6,1.1,4.8],
+  thighN:[-4.9,10.6,5.4,4.65],kneeN:[-3.1,17.7,8.8,3.1],hockN:[.9,12.5,13.1,1.9],heelN:[2.7,16.4,12.2,1.7],toeN:[4.5,18.4,10.7,2],
+  head:[9.3,23.5,5.8,1],look:[42,10,36],eyes:[.1,.3,0,0],ears:[-.6,0,.35]}
 // It licks its flank: the head comes round to the side.
 const groom={...sit,
   mid:[-5,15.4,.6,7.8],chest:[1.2,20.8,1,6.9],neck:[3.4,26.4,3.6,4.8],
@@ -111,18 +117,55 @@ export const poses={stand,sit,loaf,curl,bow,wash,moon,scratch,groom,sniff,arch,s
 const marks=[[ginger,[[.295,0],[.33,58],[.42,84],[.52,73],[.6,88],[.7,66],[.745,0]]],[dark,[[0,180],[.12,150],[.17,100],[.22,83],[.27,60],[.305,0]]]]
 export function drawCat(b,p,sun,look){melting(b,p.turn[0],(as,b)=>paintCat(b,p,sun,look,as))}
 function paintCat(b,p,sun,look={},as){
-  const {paint}=b,view=facing(p.turn[0]),paintPart=painter(b,sun,.31,ink),part=(limbs,how)=>paintPart(limbs,{colour:fur,...how})
+  const {paint,within}=b,view=facing(p.turn[0]),paintPart=painter(b,sun,.36,ink),part=(limbs,how)=>paintPart(limbs,{colour:fur,...how})
   const [across,toUs]=aspect(p.turn[0]),[beside,to]=aspect(as),near=beside>=0?'N':'F',far=near==='N'?'F':'N',seen=facing(as)
-  const back=ease((-toUs-.45)/.45)
-  const n=view(...p.chest),coat=pelt(view,[p.hip,p.mid,p.chest,p.neck],fur,marks),dye=()=>coat(paint)
-  const leg=(side,front)=>{
-    const j=front?['shoulder','elbow','wrist','paw']:['thigh','knee','hock','heel','toe']
-    return chain(view,...j.map(name=>p[name+side]))
+  // When sitting, the haunches carry the weight. From the front the
+  // narrower waist is tucked between them, above the folded hind feet.
+  const sitting=ease((p.chest[1]-p.hip[1]-3)/8),tuck=sitting*ease((toUs-.35)/.56)
+  const hip=[p.hip[0],p.hip[1]-1.25*tuck,p.hip[2],p.hip[3]-1.7*tuck]
+  const mid=[p.mid[0]+1.6*tuck,p.mid[1]+1.2*tuck,p.mid[2],p.mid[3]-1.3*tuck]
+  const coat=pelt(view,[hip,mid,p.chest,p.neck],fur,marks),dye=()=>coat(paint)
+  // The paw rolls off its pad. With the wrist folded the toes curl under
+  // instead of keeping a flat sole parallel to the platform.
+  const raised=side=>!look.branch&&p.hip[1]<12&&p['toe'+side][1]>6
+  const paw=(side,front)=>{
+    const [f,u,s,r]=p[(front?'paw':'toe')+side],ankle=p[(front?'wrist':'heel')+side]
+    if(!front&&raised(side)){
+      const rotate=pawFrame(ankle,p['toe'+side],side,(u-5)/12)
+      return (x,y,z=0,size=0)=>rotate(x,y,z,r*size)
+    }
+    const fold=ease((u-1.95)/2.6)*ease((ankle[0]-f+2.6)/3.6)
+    const a=fold*1.45,c=Math.cos(a),sn=Math.sin(a)
+    return (x,y,z=0,size=0)=>[f+c*x+sn*y,u-sn*x+c*y,s+z,r*size]
   }
-  const toes=(side,name)=>{
-    if(to<-.45)return
-    const a=p[name+side],z=view(a[0],a[1],a[2]),r=a[3],dir=view(a[0]+1,a[1],a[2]),dx=dir[0]-z[0]
-    for(const o of [-.32,.38])paint(stroke([z[0]+dx*r*.75+o*r,z[1]-r*.05,z[0]+dx*r*.95+o*r*1.05,z[1]+r*.35,z[0]+dx*r*.8+o*r,z[1]+r*.85],.24,.2,.3),ink,line)
+  const leg=(side,front,footOnly=false)=>{
+    const j=front?['shoulder','elbow','wrist']:['thigh','knee','hock','heel'],pad=paw(side,front)
+    const joints=j.map((name,i)=>{
+      const [x,y,z,r]=p[name+side]
+      return [x,y,z,r*(front?[1,.9,.85]:[1,.9,.88,.86])[i]]
+    })
+    const tips=[pad(0,0,0,.91),pad(1.38,-.3,0,.76)]
+    if(footOnly)return chain(view,...joints.slice(-2),...tips)
+    const shape=!front&&raised(side)?chain(view,...joints.slice(0,3)):chain(view,...joints,...tips)
+    if(!front){
+      // The broad back of the thigh tapers into the hock, even with
+      // the knee tucked up underneath the belly.
+      const [thigh,knee,hock]=joints
+      const calf=[0,1,2].map(i=>mix(knee[i],hock[i],.66))
+      shape.push(...chain(view,[...thigh.slice(0,3),thigh[3]*.9],[...calf,1.94]))
+    }
+    return shape
+  }
+  // Keep the seams between toes inside the silhouette, including in profile.
+  const toes=(side,front,path)=>{
+    if(to<-.35)return
+    const pad=paw(side,front),point=(x,y,z)=>view(...pad(x,y,z)).slice(0,2)
+    within(path,()=>{
+      for(const s of [-1,1]){
+        if((front||!raised(side))&&toUs+s*across*.52<.06)continue
+        paint(stroke([...point(1.4,.84,s*.5),...point(2.1,.36,s*.66),...point(2.42,-.49,s*.71),...point(2.04,-1.68,s*.62)],.3,.04,.62),ink,line)
+      }
+    })
   }
   const joint=(name,r)=>{const q=view(p[name][0],p[name][1],p[name][2]);return [q[0],q[1],r]}
   // Where the thigh flows into the back.
@@ -130,27 +173,22 @@ function paintCat(b,p,sun,look={},as){
   const shadow=view(...p.hip)[0],span=p.hip[3]*.8
   const bounds=[shadow-span,shadow+span]
   for(const key of ['pawN','pawF','toeN','toeF'])bounds.push(view(...p[key])[0])
-  if(!look.branch)under(b,Math.min(...bounds)-1.5,Math.max(...bounds)+1.5,2.6,(p.tail3[1]<4?1.6:.4)+(look.lift||0)*.4,(look.lift||0)*.6)
-  if(back>0)for(const toe of [p.toeN,p.toeF,p.pawN,p.pawF]){
-    const [x,y]=view(toe[0],0,toe[2]),weight=back*(1-ease((toe[1]-toe[3])/2))
-    if(weight>0)paint(oval(x,y,2.4,.85),`rgba(26,20,44,${.32*weight})`,`rgba(0,0,0,${.32*weight})`)
+  if(!look.branch)under(b,Math.min(...bounds)-1.5,Math.max(...bounds)+1.5,2.6+1.6*tuck,(p.tail3[1]<4?1.6:.4)-1.4*tuck+(look.lift||0)*.4,(look.lift||0)*.6)
+  if(!look.branch)for(const toe of [p.toeN,p.toeF,p.pawN,p.pawF]){
+    const [x,y]=view(toe[0]+.5,0,toe[2]),weight=1-ease((toe[1]-1.9+(look.lift||0))/1.85)
+    if(weight>0)paint(oval(x,y,2.23+.6*Math.abs(across),.8),`rgba(26,20,44,${.38*weight})`,`rgba(0,0,0,${.38*weight})`)
   }
-  // Far legs in the shade of the body.
-  const dim=ease((.62-Math.abs(across))/.34)
-  // Seen from the front all four legs stand before the body, else the far ones behind it. A lifted paw comes before the face.
-  const front=to>0&&Math.abs(beside)<.32,up=side=>!look.branch&&p['paw'+side][1]>6,arm=side=>{
-    if(up(side)){
-      // Raised: only the upper arm here, the forearm comes later before the face.
-      const [f,u,v,r]=p['shoulder'+side],s=[f,u,front&&side===far?v*.35:v,r],e=p['elbow'+side],a=view(...s)
-      part(chain(view,s,[e[0],e[1],e[2],e[3]*.95]),{blend:2.2,seed:5,rim:false,dye,fade:[a[0],a[1],s[3]*1.9]});return
-    }
-    const j=leg(side,true);if(front&&side===far&&!up(side)){const s=p['shoulder'+side],q=view(s[0],s[1],s[2]*.35);j[0]=q[0];j[1]=q[1]}part(j,{blend:2.2,seed:5,rim:false,dye,fade:[j[0],j[1],p.shoulderN[3]*2.1]});toes(side,'paw')}
+  const dim=ease((.62-Math.abs(across))/.34),shadeLeg='#d6c9c1'
+  const front=to>.8,up=side=>!look.branch&&p['paw'+side][1]>6
   // The raised forearm: slim at the wrist, with a round paw and its toes.
   const raise=side=>{
     const e=p['elbow'+side],w=p['wrist'+side],a=p['paw'+side],l=Math.hypot(a[0]-w[0],a[1]-w[1],a[2]-w[2])||1,t=[0,1,2].map(i=>(a[i]-w[i])/l),r=a[3]
     const on=(k,j)=>[a[0]+t[0]*k,a[1]+t[1]*k,a[2]+t[2]*k,j],q=view(e[0],e[1],e[2]),tip=view(...a)
-    // Pointed at us the paw keeps its whole outline.
-    part(chain(view,[e[0],e[1],e[2],e[3]*.92],[w[0],w[1],w[2],w[3]*.92],on(-.5,r*.98),on(r*.62,r*.86)),{blend:1.1,seed:7,rim:false,fade:[q[0],q[1],.01+e[3]*1.7*ease((Math.hypot(tip[0]-q[0],tip[1]-q[1])/(Math.hypot(a[0]-e[0],a[1]-e[1],a[2]-e[2])||1)-.5)/.2)]})
+    // Keep the elbow open against the breast when a seated cat washes.
+    const root=view(...p['shoulder'+side]),length=Math.hypot(a[0]-e[0],a[1]-e[1],a[2]-e[2])||1
+    const join=Math.max(tuck,ease((Math.hypot(tip[0]-q[0],tip[1]-q[1])/length-.5)/.2))
+    part(chain(view,[e[0],e[1],e[2],e[3]*.92],[w[0],w[1],w[2],w[3]*.92],on(-.5,r*.98),on(r*.62,r*.86)),
+      {blend:1.1,seed:7,rim:false,fade:[mix(q[0],root[0],.4),mix(q[1],root[1],.4),.01+e[3]*1.45*join]})
     // Its back looks away from the face when it washes, and up when it reaches out.
     const wash=t[1]>.6,n=wash?[t[1],-t[0],0]:[-t[1],t[0],0],c=on(r*.62),o=view(...c),deep=v=>view(c[0]+v[0],c[1]+v[1],c[2]+v[2])[2]-o[2],facing=Math.atan2(deep(n),deep(t)),middle=-.42+.62*facing
     for(const s of [-.36,.36]){
@@ -158,12 +196,6 @@ function paintCat(b,p,sun,look={},as){
       paint(stroke([...spot(middle-.55),...spot(middle),...spot(middle+.5)],.26,.3,.2),ink,line)
     }
   }
-  const rear=to<-.8
-  if(!front&&!rear)part(leg(far,false),{share:dim,seed:1,rim:false})
-  // Both forelegs are in the body's shade when the cat walks away.
-  if(rear){
-    for(const side of [far,near])part(leg(side,true),{share:.25,blend:1,seed:2,rim:false,fade:joint('shoulder'+side,7)})
-  }else if(!front&&(!up(far)||to<=0))part(leg(far,true),{share:dim,seed:2,rim:false,fade:joint('shoulder'+far,7)})
   const way=[],tail=[];for(const k of ['tail0','tail1','tail2','tail3','tail4','tail5'])way.push(...view(p[k][0],p[k][1],p[k][2]).slice(0,2))
   const c=curve(way,false,4),count=c.length/2-1
   // From where on the tail lies before the body: what comes earlier is hidden behind it.
@@ -183,105 +215,196 @@ function paintCat(b,p,sun,look={},as){
     }
   }})
   if(first>0)drawTail(0)
+  const rear=to<-.8,straight=front&&!beside,seat=front?sitting:0
+  if(!rear&&!raised(far))part(leg(far,false),{colour:shadeLeg,blend:1.25,share:dim,seed:1,rim:false})
+  // The folded thigh comes in front of the pelvis but behind the forelegs.
+  if(seat>0)part(chain(view,hip,mid),{blend:1.9,dye,share:1-.55*seat})
+  if(front&&!raised(near)){
+    const path=part(leg(near,false),{colour:'#e7dcca',blend:1.5,seed:4,rim:false,fade:joint('mid',7.4),inkInset:seat})
+    toes(near,false,path)
+  }
+  for(const side of rear?[far,near]:straight?[]:[far]){
+    if(up(side)&&to>0)continue
+    const path=part(leg(side,true),{colour:front?fur:shadeLeg,blend:1.15,share:rear?.25:dim,seed:2,rim:false,fade:joint('shoulder'+side,front?3.5:7)})
+    toes(side,true,path)
+  }
   const headFirst=to<-.35&&seen(...p.head)[2]<seen(...p.chest)[2]-2
   if(headFirst)drawHead(b,p,view,part,look)
-  // A little hair stands out at the chest.
-  const [cf,cu,cs,cr]=p.chest,hair=(f,u,a,c)=>chain(view,[cf+f*.6,cu+u*.6,cs,2],[cf+a,cu+c,cs,.15])
-  part([...chain(view,p.hip,p.mid,p.chest,p.neck,...(headFirst?[]:[[p.head[0],p.head[1],p.head[2],4]])),...hair(cr*.7,0,cr*.96,-cr*.72),...hair(cr*.8,2,cr*1.14,-cr*.2)],{blend:3.4,dye})
-  // A hind leg that scratches comes last, over the shoulder and the head.
-  const lifted=side=>p.hip[1]<12&&p['toe'+side][1]>13
-  // Hind leg: only its front line shows, the thigh flows into the body.
-  const sits=p.hip[1]<12&&to>.55,blend=mix(2.4,1.65,back)
-  // Looking straight away, the two thighs share an outline. When the feet
-  // overlap in projection keep the nearer leg's edge in front of the other.
-  if(rear&&!beside&&view(...p.toeF)[0]-view(...p.toeN)[0]>4.5){
-    part([...leg('N',false),...leg('F',false)],{blend,dye,seed:4,rim:false,fade:joint('hip',10.5)})
-  }else for(const side of front||rear?[far,near]:[near])if(!lifted(side)){
-    part(leg(side,false),{blend,dye:sits?undefined:dye,seed:4,rim:false,fade:behind(side)})
-    toes(side,'toe')
+  // As the haunches settle, draw the front outline back towards the chest.
+  // The shoulder always shares that outline with the breast.
+  const back=seat>0?[hip,mid].map(j=>j.map((v,i)=>mix(v,p.chest[i],seat))):[hip,mid]
+  const trunk=chain(view,...back,p.chest,p.neck,...(headFirst?[]:[[p.head[0],p.head[1],p.head[2],4]]))
+  const arms=rear?[]:straight||up(far)&&to>0?[far,near]:[near]
+  for(const side of arms){
+    const arm=leg(side,true)
+    trunk.push(...(up(side)?arm.slice(0,6):arm))
   }
-  if(front||to>0&&up(far))arm(far)
-  if(!rear)arm(near)
+  const fade=[]
+  if(seat>0){
+    fade.push(...joint('mid',10.6*seat))
+    if(!straight&&!up(far)){
+      const shoulder=p['shoulder'+far],elbow=p['elbow'+far]
+      const [x,y]=view(...shoulder.map((v,i)=>mix(v,elbow[i],.44)))
+      fade.push(x,y,5.6*seat)
+    }
+  }
+  const torso=part(trunk,{blend:1.9,dye,fade,inkInset:seat})
+  for(const side of arms){
+    if(up(side))continue
+    toes(side,true,torso)
+    // The fold behind the elbow dies away into the chest. Seen from
+    // the front it follows the inside of the foreleg instead.
+    const [x,y]=view(...p['elbow'+side]),[sx,sy]=view(...p['shoulder'+side])
+    const dx=sx-x,dy=sy-y,r=p['elbow'+side][3]*.9,l=Math.hypot(dx,dy)||1
+    const k=(side==='N'?1:-1)*(front?-1:1)*r/l
+    const along=(t,w)=>[x+dx*t-dy*k*w,y+dy*t+dx*k*w]
+    const size=ease((l-1.6)/3.2)*(1-seat)
+    if(size>0)within(torso,()=>{
+      const fold=[...along(-.15,1.37),...along(.08,1.2),...along(.31,1.13),...along(.63,1.03)]
+      paint(blob([...fold,...along(.28,1.4),...along(0,1.55)]),'#dfcfc6',shaded)
+      paint(stroke(fold,.23*size,.45,0),'#795549',line)
+    })
+  }
+  // In a sitting pose the back of the folded leg merges with the rump.
+  for(const side of rear?[far,near]:front?[]:[near])if(!raised(side)){
+    const fade=rear?joint('hip',10.5):behind(side)
+    if(!rear&&sitting>0){
+      const rump=joint('hip',9.4)
+      rump[0]+=1.8*across
+      rump[1]+=1.7
+      for(let i=0;i<3;i++)fade[i]=mix(fade[i],rump[i],sitting)
+    }
+    const path=part(leg(side,false),{blend:1.5,dye:p.hip[1]<12&&to>.55?undefined:dye,seed:4,rim:false,fade,inkInset:sitting})
+    toes(side,false,path)
+  }
   if(first<count)drawTail(first)
-  if(!headFirst)drawHead(b,p,view,part,look)
+  // In profile the paw overlaps the fur below the ear. Seen from the
+  // front the cheek comes between the viewer and the scratching toes.
+  const behindCheek=to>.6
+  if(!headFirst&&!behindCheek)drawHead(b,p,view,part,look)
+  for(const side of [far,near])if(raised(side)){
+    const [x,y,r]=behind(side)
+    part(leg(side,false),{blend:1.4,seed:4,rim:false,fade:[x,y,r*1.05]})
+    // The paw crosses the thigh on the way up. Keep the inner contour
+    // of the folded foot visible, fading it into the fur at the hock.
+    const path=part(leg(side,false,true),{blend:1,seed:4,rim:false,fade:joint('hock'+side,2.55)})
+    toes(side,false,path)
+  }
+  if(!headFirst&&behindCheek)drawHead(b,p,view,part,look)
   for(const side of [far,near])if(up(side)&&(side===near||to>0))raise(side)
-  for(const side of [far,near])if(lifted(side)){const [x,y,r]=behind(side);part(leg(side,false),{blend:1.8,seed:4,rim:false,fade:[x,y,r*1.05]})}
+}
+
+// Both lids travel towards the same arc. The near and far eyes share one
+// fixation point, even though their local axes point in opposite directions.
+function eye(b,{flat:q,depth},eyes,side,z,wide,shine){
+  const {paint,within}=b,seen=depth(1,0,side*.5)
+  if(seen<=.08)return
+  const open=clamp(eyes[side>0?0:1]),edge=ease((seen-.08)/.25)
+  const at=(x,y)=>{
+    const u=x*1.78,v=y*1.58+x*.23,back=(u*u+v*v)*.068
+    return q(5.2-.46*u-back,.12+v,side*(3+.88*u-.46*back))
+  }
+  const xs=[-1,-.82,-.5,-.05,.42,.76,1],up=[],down=[]
+  for(const x of xs){
+    const arc=Math.sqrt(1-x*x),rest=-.13-.36*arc*arc
+    up.push(...at(x,mix(rest,.95*arc-.09,open)))
+    down.unshift(...at(x,mix(rest,-.84*arc-.09,open)))
+  }
+  const lid=.47*z*edge
+  if(open>.06){
+    const hole=closed([...curve(up),...curve(down)])
+    const top=at(0,.86),bottom=at(0,-.96),amber=b.g.createLinearGradient(...top,...bottom)
+    amber.addColorStop(0,'#452e23');amber.addColorStop(.45,'#a0702f')
+    amber.addColorStop(.76,'#e5af41');amber.addColorStop(1,'#ffe792')
+    paint(hole,amber,`rgb(${Math.round(222-126*shine)},${Math.round(shine*145)},0)`)
+    within(hole,()=>{
+      const x=side*eyes[2]*.46-.07,y=eyes[3]*.39-.03,g=at(x,y),h=at(x+.1,y)
+      const r=Math.hypot(h[0]-g[0],h[1]-g[1])*10,angle=Math.atan2(top[0]-bottom[0],bottom[1]-top[1])
+      paint(oval(...g,r*clamp(wide*.86,.35,.85),1.46*z,angle),'#21191e',line)
+      paint(stroke(up,.9*z,.3,.45),'rgba(44,23,33,.42)',line)
+      const glint=`rgb(255,${116+Math.round(shine*139)},0)`
+      paint(oval(...at(x-.29*side,y+.34),Math.min(.41*z,r*.36),.39*z),cream,glint)
+      paint(oval(...at(x+.44*side,y-.4),.15*z),'#fff3b1',glint)
+    })
+    paint(stroke(down,lid*.55,.95,.5),ink,line)
+  }
+  paint(stroke([...up,...at(1.19,.08)],lid,.35,.04),ink,line)
 }
 
 function drawHead(b,p,view,part,{wide=.62,shine=0}){
-  const {paint,within}=b,centre=view(p.head[0],p.head[1],p.head[2]),z=p.head[3]*1.06
-  const {flat:q,limb,depth,round}=skull(centre,p.look,z,6.9,.3),jaw=p.mouth[0]
+  const {paint,within}=b,centre=view(p.head[0],p.head[1],p.head[2]),z=p.head[3]*1.1
+  const head=skull(centre,p.look,z,6.9,.3),{flat:q,limb,depth,round}=head,jaw=p.mouth[0]
   const far=depth(0,0,1)<0?1:-1
   // Ears: cones, the inner side shows when it is turned to the viewer.
   const ear=side=>{
     const turn=p.ears[side>0?0:1],flat=p.ears[2]
-    const base=[-.9,3.6,side*3.5],tip=[-.5-flat*3.4+turn*1.5,10.2-flat*3.6,side*(5.3+flat*2.6+turn*.7)]
+    const base=[-1.25,3.3,side*3.9],tip=[-1.55-flat*3.4+turn*1.85,9.5-flat*3.6-.6*Math.abs(turn),side*(5.75+flat*2.6-turn*1.05)]
     const mid=[mix(base[0],tip[0],.5)-.1,mix(base[1],tip[1],.5),mix(base[2],tip[2],.5)+side*.45]
-    part(limb([...base,3.3],[...mid,1.95],[...mid,1.95],[...tip,.3]),{blend:.8,colour:side>0?ginger:dark,seed:6+side,fade:[...centre.slice(0,2),6]})
-    if(depth(1,.1,side*.6+turn*.5)>.12){
+    const shell=part(limb([...base,3.55],[...mid,2.1],[...mid,2.1],[...tip,.34]),{blend:.8,colour:side>0?ginger:dark,seed:6+side,fade:[...centre.slice(0,2),6]})
+    if(depth(1,.1,side*(.48-turn*.35))>.12)within(shell,()=>{
       const c=[...q(base[0]+2.6,base[1]+1.7,base[2]-side*1.5),...q(mid[0]+1.5,mid[1]+.5,mid[2]-side*.95),...q(tip[0]+.3,tip[1]-1,tip[2]-side*.05),...q(mid[0]+1.2,mid[1],mid[2]+side*.95),...q(base[0]+2.1,base[1]+.2,base[2]+side*1.8)]
-      paint(blob(c),pink,'#a80000')
+      const inside=blob(c)
+      paint(inside,pink,'#a80000')
+      within(inside,()=>paint(stroke(c.slice(0,6),1.35*z,1,.05),'#b85c51',shaded))
       // Hair at the inner edge.
       for(let i=0;i<3;i++)paint(stroke([...q(base[0]+2.7,base[1]+1+i*.2,base[2]-side*(1.6-i*.5)),...q(mid[0]+1.7,mid[1]-.6-i*.5,mid[2]-side*(.7-i*.55))],.75,1,.05),fur,'#d00000')
-    }
+    })
   }
   ear(far)
   ear(-far)
   const both=(...j)=>[1,-1].flatMap(s=>j.map(([f,u,side,r])=>[f,u,side*s,r]))
-  const ball=[-.6,.6,0,5.7]
-  const mass=limb(ball,ball,...both([.6,-1.5,3,3.5],[.6,-1.5,3,3.5],[1.6,.9,1.5,4.2],[1.6,.9,1.5,4.2],[4.5,-2,1,1.9],[4.5,-2,1,1.9],
+  const ball=[-.65,.4,0,5.65]
+  const mass=limb(ball,ball,...both([.4,-1.15,3.15,3.55],[.4,-1.15,3.15,3.55],[1.6,.95,1.65,4.15],[1.6,.95,1.65,4.15],[5.3,-2.16,1.12,1.86],[5.3,-2.16,1.12,1.86],
     // Hair of the cheeks.
-    [.4,-2.4,3.6,2.2],[-.7,-4.3,6,.2],[.2,-1.4,4,2.2],[-1.2,-2.4,7.1,.2]),
-    [4.1-jaw*.8,-3.3-jaw*2.4,0,1.5],[3,-2.6,0,2.4],[2.4,1,0,2.8],[5.2,-.9,0,1.5])
+    [.4,-2.3,3.6,2.2],[-1.2,-3.7,6.85,.12],[.2,-1.3,4,2.2],[-1.55,-1.65,7.5,.1]),
+    [4.85-jaw*.8,-3.22-jaw*2.4,0,1.53],[3,-2.6,0,2.4],[3.3,1.2,0,2.4],[6.05,-1.12,0,1.28])
   const spot=(list,colour)=>{const out=[];for(let i=0;i<list.length;i+=2)out.push(...round(list[i],list[i+1]));paint(blob(out),colour)}
   // The ears grow out of the head: no line between.
   const root=[1,-1].flatMap(s=>[...q(-.2,5.3,s*3.4),5.6])
-  part(mass,{blend:1.5,seed:9,fade:root,dye(){
-    spot([24,84,9,60,11,38,20,17,34,10,50,7,66,-4,86,-3,112,12,130,50],ginger)
-    spot([-24,84,-12,62,-17,42,-32,30,-56,22,-84,12,-112,18,-130,50],dark)
+  part(mass,{blend:1.28,step:.38,seed:9,fade:root,dye(){
+    spot([20,84,7,62,9,41,17,21,29,11,47,5,57,-4,67,-5,62,-9,84,-6,111,8,145,44],ginger)
+    spot([-20,84,-9,61,-14,40,-23,27,-37,22,-57,11,-88,5,-122,10,-145,47],dark)
+    const tuft=(colour,width,...list)=>{
+      const points=[]
+      for(const [az,el] of list){
+        const a=az*Math.PI/180,e=el*Math.PI/180,r=6.9*Math.cos(e),xyz=[r*Math.cos(a),.3+6.9*Math.sin(e),r*Math.sin(a)]
+        if(depth(...xyz)<0)return
+        points.push(...q(...xyz))
+      }
+      paint(stroke(points,width*z,.12,.02),colour)
+    }
+    tuft(stripe,.72,[28,60],[28,44],[31,32],[29,24])
+    tuft(stripe,.54,[43,57],[40,41],[41,32])
+    tuft(peach,.48,[17,49],[16,38],[19,30])
+    tuft('#78605a',.58,[-18,50],[-22,39],[-31,31])
+    for(const s of [-1,1]){
+      tuft('#d9bb96',.37,[79*s,-13],[67*s,-15],[52*s,-12])
+      tuft('#d9bb96',.25,[73*s,-20],[60*s,-20],[53*s,-17])
+    }
   }})
-  // Face.
-  for(const side of [far,-far]){
-    const open=clamp(p.eyes[side>0?0:1])
-    if(depth(1,0,side*.45)<.1)continue
-    // Points on the bulge of the eye, x from the nose outwards.
-    const e=(x,y)=>{const u=x*1.6,v=y*1.6+x*.12,back=(u*u+v*v)*.1;return q(5.25-.42*u-.9*back,.15+v,side*(2.95+.9*u-.42*back))}
-    const xs=[-1.02,-.8,-.4,.1,.6,.9,1.03],low=x=>-.95*Math.sqrt(1-x*x*.9)+.04,high=x=>1.02*Math.sqrt(1-x*x*.88)-.04+.05*x,rest=x=>-.62+.42*x*x
-    const ring=(size,raise)=>{
-      const up=[],down=[]
-      for(const x of xs){up.push(...e(x*size,mix(mix(rest(x),low(x),Math.min(1,open*2)),high(x),open)*size+raise));down.unshift(...e(x*size,low(x)*size+raise))}
-      const c=curve(up);const d=curve(down);return closed([...c,...d])
+  for(const s of [far,-far])eye(b,head,p.eyes,s,z,wide,shine)
+  // Two soft pads, a small nose and the crease underneath.
+  if(depth(1,-.2,0)>-.18){
+    for(const s of [1,-1])if(depth(1,-.3,s*.55)>0){
+      paint(blob([...q(6.6,-1.58,0),...q(6.2,-1.67,s*1.72),...q(5.4,-2.36,s*2.52),...q(5.8,-3.24,s*1.43),...q(6.4,-2.84,0)]),cream)
+      for(const [x,y] of [[1.82,-2.06],[2.28,-2.27],[1.84,-2.52]])paint(oval(...q(6.12,y,s*x),.09*z),'#a2795f',shaded)
     }
-    if(open>.14){
-      paint(ring(1.14,.05),ink,line)
-      const hole=ring(1,-.04)
-      paint(hole,iris,`rgb(${shine?60:225},${Math.round(shine*255)},0)`)
-      within(hole,()=>{
-        const gx=p.eyes[2]*.38,gy=p.eyes[3]*.32,g=e(gx,gy),h=e(gx+.1,gy),broad=Math.hypot(h[0]-g[0],h[1]-g[1])*10
-        const lid=[];for(const x of xs)lid.push(...e(x,mix(low(x),high(x),open)-.1))
-        paint(stroke(lid,1*z,1,1),'#a88f38',line)
-        paint(oval(g[0],g[1],broad*Math.max(wide,.4)*.72,1.18*z),'#1f1410',line)
-        const s=e(gx-side*.3-.05,gy+.38);if(open>.5)paint(oval(s[0],s[1],Math.min(.36,broad*.33)*z,.36*z),'#fffdf4',`rgb(255,${96+Math.round(shine*159)},0)`)
-      })
-    }else{
-      const lid=[];for(const x of xs)lid.push(...e(x*1.08,rest(x)))
-      paint(stroke(lid,.46*z,.25,.25),ink,line)
-    }
-  }
-  if(depth(1,-.2,0)>-.25){
     if(jaw>.05){
-      const m=[...q(6,-2.5,0),...q(5.4,-2.7,1.5),...q(4.8,-3.2-jaw*1.2,1.7),...q(5,-3.3-jaw*2.6,.9),...q(5.1,-3.4-jaw*2.8,0),...q(5,-3.3-jaw*2.6,-.9),...q(4.8,-3.2-jaw*1.2,-1.7),...q(5.4,-2.7,-1.5)]
+      const m=[...q(6.6,-2.5,0),...q(6,-2.7,1.5),...q(5.5,-3.2-jaw*1.2,1.7),...q(5.6,-3.3-jaw*2.6,.9),...q(5.7,-3.4-jaw*2.8,0),...q(5.6,-3.3-jaw*2.6,-.9),...q(5.5,-3.2-jaw*1.2,-1.7),...q(6,-2.7,-1.5)]
       paint(blob(m),mouthy,deep)
       if(jaw>.35){
-        paint(blob([...q(5,-3-jaw*1.2,.8),...q(5.5,-3-jaw*2.3,.5),...q(5.5,-3-jaw*2.4,-.5),...q(5,-3-jaw*1.2,-.8)]),pink,shaded)
-        for(const s of [1,-1])paint(closed([...q(5.7,-2.7,s*1.25),...q(5.8,-2.8-jaw*.9,s*.95),...q(5.9,-2.6,s*.65)]),'#fffaf0',lit)
+        paint(blob([...q(5.7,-3-jaw*1.2,.8),...q(6.2,-3-jaw*2.3,.5),...q(6.2,-3-jaw*2.4,-.5),...q(5.7,-3-jaw*1.2,-.8)]),pink,shaded)
+        for(const s of [1,-1])paint(closed([...q(6.3,-2.7,s*1.25),...q(6.4,-2.8-jaw*.9,s*.95),...q(6.5,-2.6,s*.65)]),cream,lit)
       }
     }
-    for(const s of [1,-1])if(depth(1,-.3,s*.55)>0)paint(stroke([...q(6.5,-1.8,0),...q(6.45,-2.5,s*.12),...q(6,-2.95,s*.9),...q(5.35,-2.8,s*1.7)],.27*z,.6,.1),ink,line)
-    paint(closed(curve([...q(6.3,-.75,.95),...q(6.55,-.62,0),...q(6.3,-.75,-.95),...q(6.55,-1.7,-.12),...q(6.55,-1.7,.12)],true)),rose,lit)
+    const tongue=p.mouth[1]
+    if(tongue>.01)paint(blob([...q(6.5,-2.75,.65),...q(6.75+tongue,-2.8-tongue*1.5,.4),...q(6.75+tongue,-2.8-tongue*1.5,-.4),...q(6.5,-2.75,-.65)]),pink,shaded)
+    for(const s of [1,-1])if(depth(1,-.3,s*.55)>0)paint(stroke([...q(7.05,-1.82,0),...q(6.95,-2.53,s*.09),...q(6.45,-2.94,s*.76),...q(5.8,-2.78,s*1.68)],.25*z,.6,.08),ink,line)
+    paint(blob([...q(6.95,-1,.86),...q(7.34,-.99,0),...q(6.95,-1,-.86),...q(7.23,-1.84,-.12),...q(7.23,-1.84,.12)]),'#b35649',line)
+    paint(stroke([...q(7.12,-1.08,-.64),...q(7.39,-1.16,0),...q(7.12,-1.08,.64)],.32*z),pink,lit)
   }
-  for(const s of [1,-1])if(depth(.5,0,s)>-.05)for(let i=0;i<3;i++)
-    paint(stroke([...q(5.2,-1.9-i*.4,s*2.2),...q(4.4,-1.6-i*.8,s*5.6),...q(3.2,-1.9-i*1.3,s*9)],.12,1,.1),'#fffaf0',lit)
+  for(const s of [1,-1])if(depth(.48,0,s)>0)for(let i=0;i<3;i++)
+    paint(stroke([...q(6.12,-2.06-i*.28,s*1.88),...q(5.2,-1.62-i*.72,s*5.82),...q(3.2-i*.6,-1.83-i*1.3,s*(10.3-i*.45))],.15*z,.45,.04),cream,lit)
 }
 
 // Its day: it strolls over the platform from place to place, sits, washes, watches and naps. Now and then
@@ -298,26 +421,49 @@ function stance(p,side,front,heading){
     for(let i=0;i<4;i++)j[i]=mix(j[i],i===2?-twin[i]:twin[i],share)
   }
 }
+// Let the shoulder or hip socket yield before full extension, so crossing
+// a ridge or taking the outside of a bend never snaps the joint straight.
+function hinge(root,end,one,two,dir){
+  const d=Math.hypot(end[0]-root[0],end[1]-root[1],end[2]-root[2])
+  const over=Math.max(0,d-(one+two-.7))
+  if(over>0){
+    const slide=(over-.65*(1-Math.exp(-over/.65)))/d
+    for(let i=0;i<3;i++)root[i]+=(end[i]-root[i])*slide
+  }
+  return bend(root,end,one,two,dir)
+}
+// Fold the wrist on the way forward. The elbow points back, and the shoulder
+// blade glides along the ribs before the two bones can lock in a straight line.
+function foreStep(p,side){
+  const a=p['shoulder'+side],e=p['elbow'+side],w=p['wrist'+side],f=p['paw'+side]
+  const lift=clamp((f[1]-1.9)/3),reach=f[0]-a[0]-2
+  const lean=clamp(-.44-reach*.062+lift*1.17,-.87,1.05)
+  w[0]=f[0]+2.8*Math.sin(lean);w[1]=f[1]+2.8*Math.cos(lean);w[2]=f[2]
+  a[0]+=reach*.13;a[1]+=lift*.52+(p.chest[1]-19.4)*.7
+  const joint=hinge(a,w,6.65,6.45,[-1,0,0])
+  for(let i=0;i<3;i++)e[i]=joint[i]
+}
 // Roll the heel off the ground as the hip passes the footprint. The knee bends
 // forward at the intersection of two spheres around the hip socket and hock.
 function hindStep(p,side,crouch=0){
   const toe=p['toe'+side],heel=p['heel'+side],hock=p['hock'+side],knee=p['knee'+side],thigh=p['thigh'+side]
-  const [x,y,centre]=p.hip,z=centre+(side==='N'?2.6:-2.6)
+  const [x,hip,centre]=p.hip,z=centre+(side==='N'?2.6:-2.6)
   // Fold a lifted foot under the belly, but stand on tiptoe when the
   // front paws have reached the fork and the hind paw is still on the roof.
-  const stretch=crouch*ease((-toe[1]-1)/5)
-  const roll=.17+.78*ease((x-toe[0]+1)/8)-crouch*(.28+.5*ease((toe[1]-2)/4))+stretch
+  const stretch=crouch*ease((-toe[1]-1)/5),lift=ease((toe[1]-1.7)/2.3)
+  const over=x-toe[0],y=hip+.4*ease((hip-14)/5)*(1-crouch)
+  const roll=mix(.26+.58*ease((over-2)/10)-lift*.12,
+    .17+.78*ease((over+1)/8)-.28-.5*ease((toe[1]-2)/4)+stretch,crouch)
   heel[0]=toe[0]-3*Math.cos(roll);heel[1]=toe[1]+3*Math.sin(roll);heel[2]=toe[2]
-  const lean=clamp((x-heel[0])*.33-1.5+crouch*.85+stretch,-3.6,3.6)
+  const lean=clamp(mix(-1.55+over*.13-lift*1.45,(x-heel[0])*.33-.65+stretch,crouch),-3.6,3.6)
   hock[0]=heel[0]+lean;hock[1]=heel[1]+Math.sqrt(4.4**2-lean**2);hock[2]=heel[2]
-  const dx=hock[0]-x,dy=hock[1]-y,dz=hock[2]-z,d2=dx*dx+dy*dy+dz*dz
-  const femur=9.6,shin=7.8,along=(d2+femur**2-shin**2)/(2*d2)
-  const bend=Math.sqrt(Math.max(0,femur**2-d2*along**2)/(dx*dx+dy*dy))
-  knee[0]=x+dx*along-dy*bend;knee[1]=y+dy*along+dx*bend;knee[2]=z+dz*along
-  thigh[0]=mix(x,knee[0],.35)-1.4;thigh[1]=mix(y,knee[1],.45);thigh[2]=mix(z,knee[2],.4)
-  thigh[3]=5.15;knee[3]=3.05;hock[3]=1.85;heel[3]=1.65
+  const socket=[x,y,z],joint=hinge(socket,hock,9.6,7.8,[y-hock[1],hock[0]-x,0])
+  for(let i=0;i<3;i++)knee[i]=joint[i]
+  thigh[0]=mix(socket[0],knee[0],.35)-1.4;thigh[1]=mix(socket[1],knee[1],.45);thigh[2]=mix(socket[2],knee[2],.4)
+  thigh[3]=5.15;knee[3]=3.05;hock[3]=1.85;heel[3]=1.76
 }
-const size=1.3,rest=poses.stand.turn[0],stroll={speed:42,wide:17,lift:3},climb={speed:27,wide:13.75,lift:2.6,gait:{duty:.625,bounce:.35}}
+// The front paw clears the print before the hind one swings through it.
+const size=1.3,rest=poses.stand.turn[0],stroll={speed:42,wide:17,lift:3,gait:{duty:.64,bounce:.35,order:[0,.17,.5,.67]}},climb={speed:27,wide:13.75,lift:2.6,gait:{duty:.625,bounce:.35}}
 // The stones before us, the middle of the platform, before the shelter, its edge, beside the front post, the far end,
 // the white line before the shelter, beside its second post, the smooth slab before the board.
 const low=[[1068,637],[894,528],[792,527],[978,598],[648,467],[562,441],[700,498],[846,508],[1020,560]].map(([x,y])=>place(x,y,platform.top,size))
@@ -345,7 +491,7 @@ const part=hour=>hour>18.9||hour<5?'night':hour>16.5?'dusk':'day'
 // Where a span of its life begins: the one before it ends there.
 const home=(n,hour)=>{const x=chance(n,811);return part(hour)!=='night'||x<.35?low[0]:x<.75?roof[1]:low[2]}
 // Every walk has a pace of its own: slow, as ever or brisk.
-const paced=dice=>{const k=dice?choose(dice,[[2,.8],[4,1],[2,1.22]])*(.94+.12*dice()):1;return {speed:42*k,wide:17*(.5+.5*k),lift:3}}
+const paced=dice=>{const k=dice?choose(dice,[[2,.8],[4,1],[2,1.22]])*(.94+.12*dice()):1;return {...stroll,speed:42*k,wide:17*(.5+.5*k)}}
 const walkTo=(add,m,to,dice)=>{if(m.at!==to)go(add,m,road(m.at,to),m.at===trunk||to===trunk?climb:dice?paced(dice):stroll,to)}
 // An axis on which we see its face, near to the one it has; never straight at us, there the body has no sides.
 function seen(turn,dice){
@@ -495,7 +641,66 @@ function forearm(p,side){
   const [a,w,e]=['paw','wrist','elbow'].map(k=>p[k+side]),pull=(o,c,lo,hi)=>{const l=Math.hypot(c[0]-o[0],c[1]-o[1],c[2]-o[2])||1,k=clamp(l,lo,hi)/l;if(k!==1)for(let i=0;i<3;i++)c[i]=o[i]+(c[i]-o[i])*k}
   pull(a,w,2.5,5.2);pull(w,e,3.6,7.4)
 }
+const scratching={ruff:[-4.3,-.08,7.42],foot:3,ankle:4.4,swing:4.4}
+function scratchLeg(p,lift,stroke,away){
+  scratchFoot(p,sit,lift,stroke,away,scratching)
+  const socket=[p.hip[0]+1.7*lift,p.hip[1]+lift,p.hip[2]+2.6+3*lift]
+  const knee=hinge(socket,p.hockN,9.6,7.8,[1-1.1*lift,mix(-.098,1,lift),.29*(1-lift)+.48*Math.sin(Math.PI*lift)])
+  for(let i=0;i<3;i++)p.kneeN[i]=knee[i]
+}
 const seated=pose=>['sit','loaf','curl','wash','moon','scratch','groom'].includes(pose)
+
+// Rotate the foot about the toes as the hock settles. Solve the knee
+// between hip and hock so the shin keeps its length even halfway down.
+function foldHind(p,side,folded){
+  const align=(a,b,length)=>{
+    const d=[0,1,2].map(i=>mix(stand[b][i]-stand[a][i],sit[b][i]-sit[a][i],folded))
+    const scale=length/Math.hypot(...d)
+    for(let i=0;i<3;i++)p[b][i]=p[a][i]+d[i]*scale
+  }
+  align('toe'+side,'heel'+side,3)
+  align('heel'+side,'hock'+side,4.4)
+  const socket=[p.hip[0],p.hip[1]+.4*(1-folded),side==='N'?2.6:-2.6]
+  const knee=p['knee'+side],joint=bend(socket,p['hock'+side],9.6,7.8,socket.map((v,i)=>knee[i]-v))
+  for(let i=0;i<3;i++)knee[i]=joint[i]
+}
+
+// On sitting down the forefeet find their places first. On rising the hind
+// legs unfold first. Interpolate the prints on the ground, so the slight turn
+// of the chest cannot drag a resting paw sideways.
+function settle(p,from,to,t){
+  const rising=to.hip[1]>from.hip[1],start=rising?to:from,end=rising?from:to
+  const upright=start===stand&&(end===sit||end===moon)
+  const phase=rising?1-t:t,folded=ease((phase-.32)/.68)
+  // Keep the pelvis up until the rear feet have room to swing under it.
+  if(upright){
+    for(const key of ['hip','thighN','thighF','tail0'])for(let i=0;i<4;i++)p[key][i]=mix(start[key][i],end[key][i],folded)
+  }
+  const print=(pose,key)=>{
+    const [x,y,z]=pose[key],[c,s]=aspect(pose.turn[0]-p.turn[0])
+    return [c*x-s*z,y,s*x+c*z]
+  }
+  for(const [key,begin,duration] of [['pawN',.02,.3],['pawF',.26,.3],['toeN',.33,.45],['toeF',.57,upright?.31:.41]]){
+    const a=print(start,key),b=print(end,key),s=clamp((phase-begin)/duration),u=ease(s)
+    const lift=Math.min(2.15,Math.hypot(a[0]-b[0],a[2]-b[2])*.34)*Math.sin(s*Math.PI)
+    const f=p[key],side=key[3],front=key.startsWith('paw')
+    for(let i=0;i<3;i++){
+      const v=mix(a[i],b[i],u)+(i===1?lift:0),delta=v-f[i]
+      if(front){
+        p['wrist'+side][i]+=delta*.85
+        p['elbow'+side][i]+=delta*.35
+      }else{
+        if(!upright){
+          p['heel'+side][i]+=delta*.86
+          p['hock'+side][i]+=delta*.6
+        }
+        p['knee'+side][i]+=delta*.3
+      }
+      f[i]=v
+    }
+    if(!front&&upright)foldHind(p,side,folded)
+  }
+}
 export function cat(){
   const p={},out={x:0,y:0,scale:1,lift:0,lean:0,level:platform.top,rate:12,pose:p,wide:.6,shine:0,flat:false,deep:0}
   return {name:'cat',from:1,box:[-51,-55,54,22],size:2.85,
@@ -503,7 +708,13 @@ export function cat(){
       const {step,before,time:t}=at(time,clock,settings),{act,move,length,data}=step
       if(act==='away')return null
       const once=before.pose==='pin'&&step.pose!=='pin'
-      travel(p,poses[before.pose],poses[step.pose],move?clamp(t/move):1,once?apart:late,feet)
+      // The head leads on the approach. Let the paw withdraw before the
+      // head rises again, or the moving ear pulls the foot up on release.
+      const withdrawing=before.pose==='scratch'&&t<move
+      if(withdrawing)travel(p,poses[step.pose],scratch,1-t/move,late,feet)
+      else travel(p,poses[before.pose],poses[step.pose],move?clamp(t/move):1,once?apart:late,feet)
+      if(t<move&&before.pose!==step.pose&&[before.pose,step.pose].every(name=>['stand','sit','moon','loaf','curl'].includes(name)))
+        settle(p,poses[before.pose],poses[step.pose],t/move)
       if(act==='pounce'){
         // It gathers itself, flies stretched out and comes down on both fore paws.
         travel(p,poses.stalk,poses.leap,clamp(t/length/.5),{pawN:0,pawF:0,wristN:0,wristF:0,toeN:.4,toeF:.4,heelN:.4,heelF:.4,hockN:.4,hockF:.4,kneeN:.36,kneeF:.36},[])
@@ -520,7 +731,7 @@ export function cat(){
       let quick=false
       // Breath, slower and deeper in sleep.
       const asleep=act==='sleep'?ease((t-move*.6)/4):before.act==='sleep'?1-ease(t/1.2):0
-      const breath=Math.sin(time*mix(2.6,1.75,asleep)),deepness=mix(.5,1.1,asleep)
+      const breath=mix(Math.sin(time*2.6),Math.sin(time*1.75),asleep),deepness=mix(.5,1.1,asleep)
       add('mid',1,breath*.22*deepness);add('mid',3,breath*.2*deepness);add('chest',3,breath*.12*deepness);add('chest',1,breath*.1);add('hip',3,breath*.1*deepness)
       add('head',1,breath*.12)
       // The weight settles after a move.
@@ -533,7 +744,7 @@ export function cat(){
       if(act==='rest')open*=.42+.2*Math.sin(time*.21)-.4*ease(t/length-.55)
       if(act==='wake')open*=ease((u-.2)/2.2)*.8
       if(act==='stretch'||act==='sleep')open=0
-      p.eyes[0]=Math.min(p.eyes[0],1)*open;p.eyes[1]=p.eyes[0]
+      for(const i of [0,1])p.eyes[i]=clamp(p.eyes[i])*open
       if(asleep>0&&before.act!=='sleep'&&t<move*.7)p.eyes[0]=p.eyes[1]=(1-ease(t/move*1.8))*.4
       // Ears turn to sounds, one by one, and shake off the wind.
       for(const i of [0,1]){
@@ -616,11 +827,16 @@ export function cat(){
         add('look',2,s*17);add('look',0,s*5);add('head',2,s*.5);add('look',1,-5*k);add('ears',0,-after*.9);add('ears',1,-after*.9);add('ears',2,.4*k)
         p.eyes[0]*=1-hold(u,0,.16,.8,1.05);p.eyes[1]=p.eyes[0];quick=true
       }
-      if(act==='scratch'){
-        // Quick strokes in bursts, with a short rest between them.
-        const k=u%1.9,burst=ease((k-.05)/.18)*(1-ease((k-1.25)/.2))*on*clamp((stay-u-.2)/.3),s=Math.sin(u*25)*burst
-        add('toeN',1,s*2.2);add('toeN',0,-s*1.4);add('heelN',1,s*1.8);add('heelN',0,-s*1.1);add('hockN',1,s*1.1);add('hockN',0,-s*.6);add('kneeN',1,s*.35)
-        add('head',1,s*.3);add('look',2,s*1.6+burst*3);add('ears',0,s*.25);quick=true
+      if(step.pose==='scratch'||withdrawing){
+        const lift=ease(((withdrawing?1-t/move:t/move)-.14)/.78)
+        // The pad presses on the downstroke and releases on the return.
+        const k=u%1.9,burst=act==='scratch'?hold(k,.05,.23,1.25,1.45)*on*clamp((stay-u-.2)/.3):0
+        const beat=u*32+.56*Math.sin(5.2*u),s=Math.sin(beat)*burst
+        const follow=Math.sin(beat-.76)*burst
+        add('head',0,-.36*follow);add('head',1,follow*.17)
+        add('look',2,follow*1.6+burst*2);add('ears',0,follow*.25)
+        scratchLeg(p,lift,s,Math.max(0,Math.cos(beat))**1.5*burst)
+        quick=true
       }
       // Seen nearly from the front the head of a cat that grooms turns less, so that the face stays in sight; it goes over into the next pose with this.
       const licks=act==='groom'?ease(t/(move||1)):before.pose==='groom'&&t<move?1-ease(t/move):0
@@ -654,13 +870,25 @@ export function cat(){
       out.act=act
       const air=act==='pounce'?flight(t,length):0
       const steps=carry(p,out,act==='pounce'?{act:'look',data:{at:spot(step,t),turn:data.turn},length}:step,t,rest,2.4,stance),high=!!data.at.high,goes=act==='walk'||act==='turn'
+      if(!goes&&Math.cos(data.turn*Math.PI/180)<-1e-6)p.eyes[2]*=-1
       out.branch=steps&&data.road.limb?data.road.on:null
       const crouch=out.branch?balance(p,steps,out.branch):0
       if(out.branch)out.done=steps.distance
       if(goes){
+        if(!high)for(const toe of [p.toeN,p.toeF])toe[1]=mix(1.7,toe[1],.69)
         const sway=(p.toeF[1]-p.toeN[1])*.21
         p.hip[2]+=sway;p.mid[2]+=sway*.45;p.tail0[2]+=sway;p.tail1[2]+=sway
         hindStep(p,'N',crouch);hindStep(p,'F',crouch)
+        if(!out.branch){
+          // Shift the rib cage over the supporting leg, with a much smaller
+          // movement of the neck. The paws keep their prints.
+          const load=(p.pawF[1]-p.pawN[1])*.22
+          p.chest[2]+=load;p.neck[2]+=load*.45
+          for(const side of 'NF'){
+            p['shoulder'+side][2]+=load
+            foreStep(p,side)
+          }
+        }
         const side=1-2*mirrorShare(p.turn[0])
         for(let i=2;i<6;i++)p['tail'+i][2]*=side
       }

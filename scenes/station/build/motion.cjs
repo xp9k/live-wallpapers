@@ -10,7 +10,8 @@ const {rabbit} = require('../src/modules/animals/rabbit.js');
 const {squirrel, climber} = require('../src/modules/animals/squirrel.js');
 const {hedgehog} = require('../src/modules/animals/hedgehog.js');
 const {fox} = require('../src/modules/animals/fox.js');
-const {shiba} = require('../src/modules/animals/shiba.js');
+const {shiba, moment: dogMoment} = require('../src/modules/animals/shiba.js');
+const {pawFrame} = require('../src/modules/animals/scratch.js');
 const {facing, climbing} = require('../src/modules/animals/body.js');
 const {along, ways} = require('../src/modules/animals/way.js');
 
@@ -18,7 +19,7 @@ const {along, ways} = require('../src/modules/animals/way.js');
 //   canvas: how far a joint may lie outside the picture of the animal, ground: how deep a paw below the ground,
 //   aside: angle between the body and its way, turn: turn of the body, place: way of the whole animal,
 //   slide: way of a paw that stands, snap: how much farther a joint goes in one picture than before and after it.
-const limits = {canvas: 0, ground: .6, aside: 14, turn: 20, place: 18, slide: 2, snap: 6};
+const limits = {canvas: 0, ground: .6, aside: 14, turn: 20, place: 18, slide: 2, snap: 6, bone: .01, overlap: 0, unsupported: 0, socket: 0, support: .01, inverted: 0};
 // What is quick on purpose: the kick of a rabbit that leaps for joy, its push at the start of a dash, paws that scrape the earth.
 const meant = {'rabbit joy snap': 7.5, 'rabbit hop snap': 7, 'rabbit dig slide': 3.2};
 const allowed = (kind, name, act) => meant[`${name} ${act.split(' ')[0]} ${kind}`] ?? limits[kind];
@@ -46,9 +47,88 @@ function joints({pose, frame, x, y, scale, lean = 0, lift = 0}) {
 const other = key => key.endsWith('N') ? key.slice(0, -1) + 'F' : key.endsWith('F') ? key.slice(0, -1) + 'N' : key;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// Check the skeleton before projection. Two paws can coincide on the screen
+// while remaining on opposite sides of the chest.
+const dogBones = ['N', 'F'].flatMap(side => [
+  ['shoulder', 'elbow', 8.5], ['elbow', 'wrist', 10.8], ['wrist', 'paw', 5.1],
+  ['thigh', 'knee', 9.6], ['knee', 'hock', 11.7], ['hock', 'heel', 6.9], ['heel', 'toe', 3.95]
+].map(([a, b, length]) => [a + side, b + side, length]));
+const dogFeet = ['pawN', 'pawF', 'toeN', 'toeF'];
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function checkShiba(pose, trot, say) {
+  for (const side of ['N', 'F']) {
+    // A chain of the correct length can still detach at the top or fold through the floor.
+    say('socket', distance(pose.chest, pose['shoulder' + side]) - pose.chest[3], 'shoulder' + side);
+    say('socket', distance(pose.hip, pose['thigh' + side]) - pose.hip[3], 'thigh' + side);
+    for (const joint of ['elbow', 'wrist', 'knee', 'hock', 'heel']) {
+      const p = pose[joint + side];
+      say('ground', p[3] - p[1], joint + side);
+    }
+  }
+  for (const [a, b, length] of dogBones) {
+    const error = Math.abs(distance(pose[a], pose[b]) - length);
+    if (!(error < 1e-6)) say('bone', error, a + '-' + b);
+  }
+  let planted = 0;
+  for (let i = 0; i < dogFeet.length; i++) {
+    const foot = pose[dogFeet[i]];
+    if (foot[1] <= 2.801) planted++;
+    for (let j = 0; j < i; j++) {
+      const apart = distance(foot, pose[dogFeet[j]]);
+      if (apart < 5) say('overlap', 5 - apart, dogFeet[i] + '-' + dogFeet[j]);
+    }
+  }
+  // Only a running trot has a suspension phase.
+  if (!trot && planted < 2) say('unsupported', 2 - planted);
+}
+
+// In the seated scratch the shin folds down from the raised knee and
+// the foot reaches back up to the ear. Check this in both orientations.
+function checkScratch(p, dog, say) {
+  const side = p.toeN[1] > p.toeF[1] ? 'N' : 'F', toe = p['toe' + side], heel = p['heel' + side];
+  const knee = p['knee' + side], hock = p['hock' + side];
+  for (const key of ['pawN', 'pawF', other('toe' + side)]) {
+    const level = dog ? 2.8 : key.startsWith('paw') ? 1.9 : 1.7;
+    say('support', Math.abs(p[key][1] - level), key);
+  }
+  if (!dog) {
+    say('bone', Math.abs(distance(knee, hock) - 7.8), 'shin' + side);
+    say('bone', Math.abs(distance(hock, heel) - 4.4), 'hock' + side);
+    say('bone', Math.abs(distance(heel, toe) - 3), 'foot' + side);
+  }
+  if (toe[1] < p.hip[1] + (dog ? 12 : 7)) return;
+  const pad = pawFrame(heel, toe, side, 1);
+  if (!(hock[1] < knee[1] && hock[1] < heel[1] && toe[1] > heel[1] && toe[0] > hock[0])) say('inverted', 1, 'hock' + side);
+  if (!(distance(pad(0, -1), p.neck) < distance(pad(0, 1), p.neck))) say('inverted', 1, 'sole' + side);
+}
+
+// Sample both directions explicitly, even when today's plan skips a transition.
+// On a tuck sit the forefeet brace throughout. Once the pelvis is down,
+// the hind feet stay parked while the elbows fold or push the chest up.
+function checkShibaSupport(tell) {
+  for (const turn of [22.5, 135]) for (const [from, to] of [['stand', 'sit'], ['sit', 'stand'], ['sit', 'down'], ['down', 'sit']]) {
+    const step = {act: 'look', pose: to, start: 0, move: 1, length: 3, data: {turn, at: {}}};
+    const standing = from === 'stand' || to === 'stand', paws = standing ? ['pawN', 'pawF'] : ['toeN', 'toeF'];
+    const first = {}, pose = {};
+    for (let frame = 0; frame <= 24; frame++) {
+      const t = frame / 24;
+      dogMoment(pose, {}, step, {pose: from}, t, t);
+      const check = (v, key) => {
+        if (!(v <= limits.support)) tell('support', v, 'shiba', from + '-' + to + ' ' + key, turn + ' degrees, frame ' + frame);
+      };
+      for (const key of paws) {
+        if (!frame) first[key] = pose[key].slice();
+        check(distance(first[key], pose[key]), key);
+      }
+      if (pose.hip[1] < 16) for (const key of ['toeN', 'toeF']) check(Math.abs(pose[key][1] - 2.8), key);
+    }
+  }
+}
+
 // tell(kind, value, animal, act, where) hears every value that is not nought.
 function watch({hours, seconds, animals = 'many', only}, tell) {
   const settings = {animals, wind: 1, timeMode: 'manual'}, acts = {};
+  if (!only || only.includes('shiba')) checkShibaSupport(tell);
   for (const hour of hours) {
     const values = light(hour), clock = () => hour;
     for (const one of cast()) {
@@ -60,8 +140,12 @@ function watch({hours, seconds, animals = 'many', only}, tell) {
         if (!state) { last = null; continue; }
         const {x, y, scale, act, pose} = state, where = `${hour}:00, second ${(i / 24).toFixed(2)}`;
         const say = (kind, value, part = '') => { if (value > 0 || value !== value) tell(kind, value, one.name, act + (part && ' ' + part), where); };
+        if (one.name === 'shiba') checkShiba(pose, state.trot, say);
+        const scratching = (one.name === 'shiba' || one.name === 'cat') &&
+          (act === 'scratch' || (last?.scratching && act === 'look' && Math.max(pose.toeN[1], pose.toeF[1]) > 3));
+        if (scratching) checkScratch(pose, one.name === 'shiba', say);
         seen[act] = (seen[act] || 0) + 1 / 24;
-        const now = {x, y, scale, turn: state.frame ? null : pose ? pose.turn[0] : state.look.turn, points: pose ? joints(state) : {}, way: {}};
+        const now = {x, y, scale, scratching, turn: state.frame ? null : pose ? pose.turn[0] : state.look.turn, points: pose ? joints(state) : {}, way: {}};
         if (![x, y, scale].every(Number.isFinite)) say('place', NaN);
         for (const [key, p] of Object.entries(now.points)) {
           if (!Number.isFinite(p.x + p.y)) say('place', NaN, key);

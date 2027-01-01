@@ -71,7 +71,7 @@ export function outline(shape){
 }
 // The same line drawn with ink, to be filled below the shape: heavier on the side away from the
 // light and in hollows, fading out at the places in "fade" (x, y, radius), where a limb joins the body.
-export function inked(shape,width,heavy=[.45,.89],fade=[],seed=0){
+export function inked(shape,width,heavy=[.45,.89],fade=[],seed=0,inset=0){
   const path=new Path2D(),{x,y,nx,ny,n}=shape
   let px=0,py=0
   for(let i=0;i<=n+1;i++){
@@ -79,7 +79,9 @@ export function inked(shape,width,heavy=[.45,.89],fade=[],seed=0){
     let w=width*(.72+.34*(nx[j]*heavy[0]+ny[j]*heavy[1])+.16*Math.sin(j*.13+seed)+.1*Math.sin(j*.31+seed*2.3)+.5*hollow)
     for(let f=0;f<fade.length;f+=3){
       const t=Math.max(0,Math.min(1,Math.hypot(x[j]-fade[f],y[j]-fade[f+1])/fade[f+2]*2-1))
-      w*=t*t*(3-2*t)
+      // Pull fully faded ink inside the fill to avoid an antialiased seam.
+      const amount=t*t*(3-2*t)
+      w=w*amount-inset*(1-amount)
     }
     const qx=x[j]+nx[j]*w,qy=y[j]+ny[j]*w
     if(!i)path.moveTo(qx,qy)
@@ -175,12 +177,12 @@ export const lit='#ff0000',shaded='#5c0000',deep='#380000',line='#700000'
 // for a leg that comes out of the shade of the body as the body turns.
 export function painter(b,sun,width,ink){
   const {paint,within,g}=b,x=sun.x*sun.m*.9,y=sun.y*sun.m*.9,heavy=[.1-sun.x*.5,.86]
-  return function part(limbs,{blend=2,step=.6,colour,fade,dye,seed=0,share=shaded,rim=true}){
+  return function part(limbs,{blend=2,step=.6,colour,fade,dye,seed=0,share=shaded,rim=true,inkInset=0}){
     // Small on the screen: fewer points do.
     step=Math.max(step,Math.min(step*1.8,2.6/b.scale))
     const shape=flesh(limbs,blend,step),path=outline(shape),reach=share===shaded?1:typeof share==='number'?share:0,base=Math.round(56+36*reach)
     if(typeof share==='number')share=`rgb(${base},0,0)`
-    paint(inked(shape,width,heavy,fade,seed),ink,line)
+    paint(inked(shape,width,heavy,fade,seed,Math.min(width,inkInset/b.scale)),ink,line)
     paint(path,colour,share)
     within(path,()=>{
       dye?.()
